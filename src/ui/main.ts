@@ -3,7 +3,7 @@ import { buildAnatomy, spineAt, type Anatomy } from '../core/anatomy';
 import { carmAngles, FLAT, tableAngles, type Posture } from '../core/carm';
 import { buildVolume, groupSeries, isProne, type Series } from '../core/dicom';
 import { marchingCubes } from '../core/mesh';
-import { findLandmarks, kidneyRegion, L, organAt, ORGANS, organIndex, organVolume, ribLevel, segmentOrgans, sinusCentre, type Found, type Organ, type OrganMap, type RibLevel } from '../core/organs';
+import { CONTRAST_HU, findLandmarks, kidneyHU, kidneyRegion, L, organAt, ORGANS, organIndex, organVolume, ribLevel, segmentOrgans, sinusCentre, type Found, type Organ, type OrganMap, type RibLevel } from '../core/organs';
 import { evaluatePath, HAZARDS, MAP_RANGE, needleGeometry, PATH_DEFAULTS, SHIFT_CTC, SHIFT_DEFAULTS, shiftScenario, SUPINE_ERROR, skinPosition, suggestPaths, type AngleMap, type NeedlePath, type PathOptions, type Reason, type SkinPosition } from '../core/path';
 import { DEMO_AXIS, DEMO_TARGET, makePhantom, phantomOrgans } from '../core/phantom';
 import { stoneScore, type Calyces, type Obstruction } from '../core/score';
@@ -157,6 +157,8 @@ function position() {
 function loadShift() { const d = ($<HTMLSelectElement>('shSrc').value === 'ctc' ? SHIFT_CTC : SHIFT_DEFAULTS)[S.side]; inp('shC').value = String(d.cranial); inp('shV').value = String(d.ventral); inp('shM').value = String(d.medial); }
 
 // ---------- Nhận diện cơ quan ----------
+/** Thận nhỏ hơn mức này (ml) thì nhắc kiểm tra lại vùng nhận diện. */
+const SMALL_KIDNEY = 70;
 async function recognise(vol: Volume) {
   if (!hasModel() && !vol.meta.synthetic) return;
   const bar = $<HTMLProgressElement>('aiBar'); bar.hidden = false; bar.removeAttribute('value');
@@ -171,6 +173,8 @@ async function recognise(vol: Volume) {
     if (!k.length) { msg('aiMsg', 'Không nhận ra được thận nào trong phim. Hãy khoanh tay bên dưới.', true); $<HTMLDetailsElement>('manual').open = true; $('autoStones').hidden = true; }
     const notes: string[] = [], x = (o: Organ) => { let n = 0, t = 0; const w = map.dims[0]; for (let i = 0; i < map.labels.length; i++) if (map.labels[i] === L[o]) { n++; t += map.origin[0] + (i % w) * 3; } return n > 2000 ? t / n : NaN; };
     const mid = midlineAt(S.cross[2]); if (x('liver') > mid + 15 || x('spleen') < mid - 15) notes.push('Gan nằm bên trái hoặc lách nằm bên phải trong phim. Có thể phim bị lật trái–phải, hoặc người bệnh có đảo ngược phủ tạng. Phải đối chiếu bên có sỏi với hồ sơ.');
+    const hu = kidneyHU(vol, map); if (hu > CONTRAST_HU) notes.push(`Vùng nhận là thận có đậm độ ${fmt(hu)} HU, cao hơn nhu mô thận khi không tiêm thuốc (dưới ${CONTRAST_HU} HU). Phim đã ngấm thuốc cản quang, hoặc phần mềm nhận nhầm đoạn ruột chứa thuốc. Số sỏi và thể tích không tin được: hãy dùng thì không cản quang và kiểm tra vùng tô màu thận.`);
+    if (k.length) for (const s of ['R', 'L'] as Side[]) { const ml = organVolume(map, s === 'R' ? 'kidney_right' : 'kidney_left'); if (ml < SMALL_KIDNEY) notes.push(k.some((x) => x[0] === s) ? `Thận ${sideName(s)} chỉ nhận ra ${fmt(ml)} ml: thận teo, hoặc phần mềm nhận thiếu. Kiểm tra vùng tô màu, nếu thiếu thì khoanh tay.` : `Không nhận ra thận ${sideName(s)}, nên chưa tìm sỏi ở bên này. Nếu bên này có thận, hãy khoanh tay.`); }
     $('volNotes').append(...notes.map((n) => el('li', {}, n)));
     autoMarks(); marksChanged(); await replan();
   } catch (e) { if (S.vol !== vol) return; bar.hidden = true; $<HTMLDetailsElement>('manual').open = true; msg('aiMsg', `Không chạy được phần nhận diện cơ quan (${(e as Error).message}). Hãy khoanh tay bên dưới; khi đó phần mềm chỉ tránh xương, phổi và ruột có hơi.`, true); refresh(); }
@@ -195,7 +199,7 @@ function autoMarks() {
 const stoneOptions = () => ({ seedHU: +inp('seedHU').value || 130, minPeak: +inp('minPeak').value || 200, minVolume: +inp('minVol').value || 5 });
 function runAuto() {
   S.box = null; S.byHand = false; inp('findStones').disabled = true; const r = kidneyStones(S.vol!, S.organs!, stoneOptions());
-  S.stones = r.stones.filter((s) => s.included || (!s.touchesEdge && (s.nearGas || s.volume > 15))).slice(0, 250); paintStones();
+  S.stones = r.stones.filter((s) => s.included || (!s.touchesEdge && (s.nearGas || s.protrudes || s.volume > 15))).slice(0, 250); paintStones();
   const load = (q: Side) => S.stones!.filter((s) => s.included && s.side === q).reduce((a, s) => a + s.volume, 0); if (!S.marks.target && load('R') + load('L')) { const side: Side = load('R') >= load('L') ? 'R' : 'L'; if (side !== S.side) { S.side = side; loadShift(); } }
   const k = (['R', 'L'] as Side[]).filter((s) => r.boxes[s]).map((s) => `thận ${sideName(s)} ${fmt(organVolume(S.organs!, s === 'R' ? 'kidney_right' : 'kidney_left'))} ml`); if (k.length) msg('aiMsg', `Đã nhận ra ${k.join(', ')}. Sỏi được tìm trong nhu mô, xoang thận và bể thận.`);
   const c = S.stones[0]?.included ? S.stones[0].centroid : null; if (c) setCross(c); stonesChanged(); sync3D();
@@ -218,17 +222,17 @@ function runStones() {
 function stonesChanged() {
   const list = S.stones ?? [], t = summarize(list);
   $('stones').hidden = $('stoneHint').hidden = !list.length;
-  const auto = (s: Stone) => s.touchesEdge || s.outside || (s.nearGas && S.byHand), doubt = S.byHand ? 0 : list.filter((s) => s.nearGas && !s.outside && !s.included).length, hidden = list.filter((s) => auto(s) && !s.included).length;
+  const auto = (s: Stone) => s.touchesEdge || s.outside || (s.nearGas && S.byHand), doubt = S.byHand ? 0 : list.filter((s) => (s.nearGas || s.protrudes) && !s.outside && !s.included).length, hidden = list.filter((s) => auto(s) && !s.included).length;
   if (!S.stones) msg('stoneMsg', ''); else if (!t.count && !S.byHand) msg('stoneMsg', 'Không thấy viên nào đạt ngưỡng ở hai thận. Nếu trên ảnh vẫn thấy sỏi, hãy hạ ngưỡng dò hoặc khoanh tay.', true);
   else if (!list.length) msg('stoneMsg', 'Không thấy cấu trúc nào đạt ngưỡng trong vùng khoanh. Kiểm tra vùng khoanh, hoặc hạ ngưỡng dò.', true);
-  else if (t.count > (S.byHand ? 12 : 24)) msg('stoneMsg', `Có tới ${t.count} viên. ${S.byHand ? 'Vùng khoanh có thể lẫn ruột hoặc xương, hoặc phim quá nhiễu.' : 'Phim có thể có thuốc cản quang trong đài bể thận, hoặc quá nhiễu.'} Hãy kiểm tra từng viên trên ảnh.`, true); else if (doubt) msg('stoneMsg', `${doubt} cấu trúc nằm trong vùng thận nhưng sát ruột nên chưa được tính. Xem trên ảnh rồi đánh dấu nếu đúng là sỏi.`, true); else msg('stoneMsg', '');
+  else if (t.count > (S.byHand ? 12 : 24)) msg('stoneMsg', `Có tới ${t.count} viên. ${S.byHand ? 'Vùng khoanh có thể lẫn ruột hoặc xương, hoặc phim quá nhiễu.' : 'Phim có thể có thuốc cản quang trong đài bể thận, hoặc quá nhiễu.'} Hãy kiểm tra từng viên trên ảnh.`, true); else if (doubt) msg('stoneMsg', `${doubt} cấu trúc ở rìa thận, sát ruột hoặc nhô ra ngoài thận, nên chưa được tính. Xem trên ảnh rồi đánh dấu nếu đúng là sỏi.`, true); else msg('stoneMsg', '');
   $('showOut').hidden = !hidden; $('showOut').textContent = S.showOut ? 'Ẩn các cấu trúc đã loại' : `Hiện ${hidden} cấu trúc đã loại`;
   $('stones').querySelector('tbody')!.replaceChildren(...list.flatMap((s, i) => {
     if (auto(s) && !s.included && !S.showOut) return [];
     const c = el('input', { type: 'checkbox', checked: s.included, title: 'Tính là sỏi' }) as HTMLInputElement; c.setAttribute('aria-label', `Tính ${s.id} là sỏi`);
     c.onchange = () => { s.included = c.checked; stonesChanged(); void replan(); };
     const tr = el('tr', { className: s.included ? '' : 'out' }, el('td', {}, c), el('td', {}, chip(stoneColor(i)), `${s.id}${s.side ? ` ${sideName(s.side)}` : ''}`), el('td', {}, fmt(s.volume)), el('td', {}, `${fmt(s.maxDiameter, 1)} × ${fmt(s.width, 1)}`), el('td', {}, fmt(s.meanHU)));
-    tr.onclick = (e) => { if (e.target !== c) setCross(s.centroid); }; if (auto(s) || s.nearGas) tr.title = s.touchesEdge ? 'Chạm biên vùng khoanh' : s.outside ? 'Ngoài vùng thận' : 'Nằm sát ruột'; return [tr];
+    tr.onclick = (e) => { if (e.target !== c) setCross(s.centroid); }; if (auto(s) || s.nearGas || s.protrudes) tr.title = s.touchesEdge ? 'Chạm biên vùng khoanh' : s.outside ? 'Ngoài vùng thận' : s.nearGas ? 'Nằm sát ruột' : 'Nhô ra ngoài thận'; return [tr];
   }));
   const foot = (name: string, x: Stone[]) => { const q = summarize(x); return el('tr', {}, el('td', {}), el('td', {}, `${name}${q.count} viên`), el('td', {}, fmt(q.volume)), el('td', {}, fmt(q.largest, 1)), el('td', {})); }, both = (['R', 'L'] as Side[]).filter((q) => list.some((x) => x.included && x.side === q));
   $('stones').querySelector('tfoot')!.replaceChildren(...(both.length > 1 ? both.map((q) => foot(`${q === 'R' ? 'Phải' : 'Trái'}: `, list.filter((x) => x.side === q))) : [foot('', list)])); scoreChanged();
@@ -336,7 +340,7 @@ function facts(p: NeedlePath) {
   bad('liver', `Đường kim cách gan dưới ${fmt(o.minOrgan)} mm.`); bad('spleen', `Đường kim cách lách dưới ${fmt(o.minOrgan)} mm.`); bad('other', `Đường kim cách túi mật, dạ dày, tụy hoặc mạch máu lớn dưới ${fmt(o.minOrgan)} mm.`); bad('depth', `Đường kim sâu quá ${fmt(o.maxDepth)} mm.`);
   if (level === 'above12' || level === 'above11') out.alerts.push({ text: `Đường kim đi trên xương sườn ${level === 'above12' ? 12 : 11}. Biến chứng của đường chọc trên sườn là 16,3 % so với 4,5 % khi chọc dưới sườn (Munver 2001). Kiểm tra màng phổi trên lát dọc kim.` });
   if (tol !== null && tol < 3 && !p.violations.length) out.alerts.push({ text: `Dung sai chỉ khoảng ${tol < 1 ? 'dưới 1' : fmt(tol)}°: tay lệch nhẹ là chạm giới hạn an toàn.` });
-  if (p.axisDeviation !== undefined && p.axisDeviation > 60) out.alerts.push({ text: `Đường kim lệch ${fmt(p.axisDeviation)}° so với ${S.auto.has('axis') ? 'hướng vào xoang thận' : 'trục đài'}: từ đài này ống soi cứng khó vào bể thận. Cân nhắc đài khác hoặc kiểm tra lại mốc trục đài.` });
+  if (p.axisDeviation !== undefined && p.axisDeviation > (S.auto.has('axis') ? 90 : 60)) out.alerts.push({ text: `Đường kim lệch ${fmt(p.axisDeviation)}° so với ${S.auto.has('axis') ? 'hướng vào xoang thận' : 'trục đài'}: từ đài này ống soi cứng khó vào bể thận. Cân nhắc đài khác hoặc kiểm tra lại mốc trục đài.` });
   if (S.organs) { const r = kidneyRegion(S.organs, S.side), i = organIndex(S.organs, p.target); if (r && (i < 0 || !r.mask[i])) out.alerts.push({ text: 'Đài đích nằm ngoài vùng thận mà phần mềm nhận ra. Kiểm tra lại vị trí đài đích.' }); }
   else out.alerts.push({ text: 'Chưa có kết quả nhận diện cơ quan: đường kim mới chỉ tránh xương, phổi và ruột có hơi.' });
   if (level === 'unknown' && s?.rib12 && s.rib12.cranial > 0) out.alerts.push({ text: 'Điểm vào nằm cao hơn đầu xương sườn 12. Kiểm tra màng phổi trên lát dọc kim.' });
@@ -405,7 +409,7 @@ async function exportPdf() {
       return buildReport({
         meta: v.meta, anonymous: inp('anon').checked, supine: S.supine, side: p || S.marks.target ? sideName() : null, spacing: v.spacing, note: $<HTMLTextAreaElement>('note').value.trim(),
         stones: S.stones && S.stones.filter((x) => x.included).map((x) => [`${x.id}${x.side ? ` ${sideName(x.side)}` : ''}`, fmt(x.volume), `${fmt(x.maxDiameter, 1)} × ${fmt(x.width, 1)}`, fmt(x.meanHU), fmt(x.threshold)]), total: S.stones && (() => { const t = summarize(S.stones!); return [`${t.count} viên`, fmt(t.volume), fmt(t.largest, 1)]; })(),
-        excluded: (() => { const o = (S.stones ?? []).filter((x) => !x.included), n = (q: (x: Stone) => boolean) => o.filter(q).length, e = n((x) => x.touchesEdge), k = n((x) => !x.touchesEdge && x.outside), g = n((x) => !x.touchesEdge && !x.outside && x.nearGas), m = o.length - e - k - g; return o.length ? `Không tính ${o.length} cấu trúc: ${[e && `${e} chạm biên vùng khoanh`, k && `${k} ngoài vùng thận`, g && `${g} nằm sát ruột`, m && `${m} do người dùng bỏ chọn`].filter(Boolean).join(', ')}.` : undefined; })(),
+        excluded: (() => { const o = (S.stones ?? []).filter((x) => !x.included), n = (q: (x: Stone) => boolean) => o.filter(q).length, e = n((x) => x.touchesEdge), k = n((x) => !x.touchesEdge && x.outside), g = n((x) => !x.touchesEdge && !x.outside && x.nearGas), h = n((x) => !x.touchesEdge && !x.outside && !x.nearGas && x.protrudes), m = o.length - e - k - g - h; return o.length ? `Không tính ${o.length} cấu trúc: ${[e && `${e} chạm biên vùng khoanh`, k && `${k} ngoài vùng thận`, g && `${g} nằm sát ruột`, h && `${h} nhô ra ngoài thận`, m && `${m} do người dùng bỏ chọn`].filter(Boolean).join(', ')}.` : undefined; })(),
         organs: !!S.organs, score: S.path ? scoreRows() : [], posture: tilted() ? S.posture : null,
         plan: f && { skin: f.skin, needle: f.needle, alerts: f.alerts.map((x) => x.text), checks: CHECKS.map((c, i) => [c, inp(`chk${i}`).checked]) }, shift: s && { ...s, values: shiftNow(), source: shiftSource(), error: supineError() }, images,
       });
@@ -427,7 +431,7 @@ const LIMITS = ['axMin', 'axMax', 'ccMax', 'mBone', 'mLung', 'mGas', 'mOrg', 'se
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 async function saveBlob(blob: Blob, name: string) { try { msg('pdfMsg', (await saveFile(blob, name)) === 'saved' ? `Đã lưu ${name}.` : 'Chưa lưu file.'); } catch (e) { msg('pdfMsg', (e as Error).message, true); } }
 function planFile(): PlanFile {
-  const hand = Object.fromEntries(Object.entries(S.marks).filter(([k]) => !S.auto.has(k as MarkKey))) as Record<string, Vec3>, def = (s: Stone) => !s.touchesEdge && !s.nearGas && !s.outside;
+  const hand = Object.fromEntries(Object.entries(S.marks).filter(([k]) => !S.auto.has(k as MarkKey))) as Record<string, Vec3>, def = (s: Stone) => !s.touchesEdge && !s.nearGas && !s.protrudes && !s.outside;
   return { app: 'pcnl-planner', version: 1, series: S.vol!.meta.seriesUid, side: S.side, supine: S.supine, marks: hand, needle: S.path && { axial: S.path.axial, cc: S.path.cc }, limits: Object.fromEntries(LIMITS.map((k) => [k, inp(k).value])), posture: S.posture, shift: shiftNow(), box: S.byHand ? S.box : null,
     excluded: (S.stones ?? []).filter((x) => !x.included && def(x)).map((x) => x.centroid), added: (S.stones ?? []).filter((x) => x.included && !def(x)).map((x) => x.centroid), note: $<HTMLTextAreaElement>('note').value, score: { obstruction: $<HTMLSelectElement>('scO').value, calyces: $<HTMLSelectElement>('scN').value } };
 }

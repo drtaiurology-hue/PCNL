@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { meshVolume } from '../src/core/mesh';
-import { organIndex, L } from '../src/core/organs';
+import { kidneyRegion, organIndex, L } from '../src/core/organs';
 import { makePhantom, phantomOrgans } from '../src/core/phantom';
 import { kidneyStones, summarize } from '../src/core/stones';
 import type { Vec3 } from '../src/core/types';
@@ -39,4 +39,16 @@ describe('thuốc cản quang trong ruột sát thận', () => {
     const r = kidneyStones(vol, m).stones, hit = r.find((x) => Math.hypot(...x.centroid.map((v, k) => v - c[k])) < 1)!;
     expect(hit.nearGas).toBe(true); expect(hit.included).toBe(false); expect(r.filter((x) => x.included).length).toBe(stones.length - 1);
   });
+});
+
+describe('cấu trúc nhô ra khỏi thận', () => {
+  const ball = (c: Vec3) => { // cấy một khối cầu 8 mm, 800 HU
+    const v = { ...vol, data: vol.data.slice() }, [nx, ny, nz] = v.dims;
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (Math.hypot(v.origin[0] + x * v.spacing[0] - c[0], v.origin[1] + y * v.spacing[1] - c[1], v.origin[2] + z * v.spacing[2] - c[2]) < 4) v.data[x + nx * (y + ny * z)] = 800;
+    return kidneyStones(v, organs).stones.find((s) => Math.hypot(...s.centroid.map((w, k) => w - c[k])) < 3);
+  };
+  // Mép ngoài cùng và mép trong cùng của vùng thận trái trên lát qua giữa thận.
+  const r = kidneyRegion(organs, 'L')!, [ox, oy] = organs.dims, z = Math.round(((r.min[2] + r.max[2]) / 2 - organs.origin[2]) / 3), edge = (dir: 1 | -1): Vec3 => { let best = -1; for (let i = z * ox * oy; i < (z + 1) * ox * oy; i++) if (r.mask[i] && (best < 0 || ((i % ox) - (best % ox)) * dir > 0)) best = i; return [organs.origin[0] + (best % ox) * 3, organs.origin[1] + (((best / ox) | 0) % oy) * 3, organs.origin[2] + z * 3]; };
+  it('nhô ra phía ngoài thì để nghi ngờ, không tính', () => { const s = ball(edge(1))!; expect(s.protrudes || s.outside).toBe(true); expect(s.included).toBe(false); });
+  it('nhô ra phía rốn thận như sỏi bể thận thì vẫn tính', () => { const e = edge(-1), s = ball([e[0] + 1, e[1], e[2]])!; expect(s.protrudes).toBe(false); expect(s.included).toBe(true); });
 });

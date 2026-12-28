@@ -79,7 +79,7 @@ export class Fluoro {
       seg(a, e, 5, '#0009'); seg(e, t, 4, '#0009'); seg(a, e, 3, '#ff7d5c'); seg(e, t, 2, '#ffe14d');
       g.lineWidth = 2; g.strokeStyle = '#ffe14d'; g.beginPath(); g.arc(e[0], e[1], 9, 0, 7); g.stroke();
     }
-    for (const m of o.marks) { const p = at(m.p); g.lineWidth = 3.5; g.strokeStyle = '#0009'; g.beginPath(); g.arc(p[0], p[1], 5, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = m.color; g.stroke(); g.textAlign = 'left'; g.font = '600 12px "Be Vietnam Pro", sans-serif'; g.lineWidth = 3; g.strokeStyle = '#000a'; g.strokeText(m.text, p[0] + 11, p[1] - 10); g.fillStyle = m.color; g.fillText(m.text, p[0] + 11, p[1] - 10); }
+    for (const m of o.marks) { const p = at(m.p); g.lineWidth = 3.5; g.strokeStyle = '#0009'; g.beginPath(); g.arc(p[0], p[1], 5, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = m.color; g.stroke(); g.font = '600 12px "Be Vietnam Pro", sans-serif'; const w = g.measureText(m.text).width, out = Math.hypot(p[0] + 11 + w - cx, p[1] - 10 - cy) > R, x = p[0] + (out ? -11 : 11); g.textAlign = out ? 'right' : 'left'; g.lineWidth = 3; g.strokeStyle = '#000a'; g.strokeText(m.text, x, p[1] - 10); g.fillStyle = m.color; g.fillText(m.text, x, p[1] - 10); }
     g.restore();
     g.strokeStyle = '#ffffff55'; g.lineWidth = 1; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { g.beginPath(); g.moveTo(cx + a * 14, cy + b * 14); g.lineTo(cx + a * 26, cy + b * 26); g.stroke(); }
     g.fillStyle = '#d9f2ef'; g.font = '600 13px "Be Vietnam Pro", sans-serif'; g.textAlign = 'center'; const edge = (t: string, x: number, y: number) => { g.lineWidth = 3; g.strokeStyle = '#000a'; g.strokeText(t, x, y); g.fillText(t, x, y); };

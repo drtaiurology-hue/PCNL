@@ -10,6 +10,7 @@ export interface Stone {
   touchesEdge: boolean;
   /** Sát khí ruột (≤ 5 mm): thường là chất trong lòng đại tràng. */
   nearGas: boolean;
+  /** Nhô ra khỏi thận ở phía ngoài, trước hoặc sau (không phải phía rốn thận): thường là sụn sườn vôi hóa, thuốc cản quang trong ruột. */ protrudes: boolean;
   /** Nằm ngoài vùng thận do mô hình nhận ra (chỉ xét khi đã nhận diện cơ quan). */ outside: boolean; side: Side | null; included: boolean;
 }
 export interface StoneOptions {
@@ -134,7 +135,7 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
     stones.push({
       id: '', volume, meanHU: sum / p.vox.length, refHU: p.ref, threshold: p.thr, centroid: world(c.map((v) => v / p.vox.length)),
       voxels: Uint32Array.from(p.vox, (i) => lo[0] + (i % sy) + nx * (lo[1] + (((i / sy) | 0) % m[1]) + ny * (lo[2] + ((i / sz) | 0)))),
-      maxDiameter: dia.length, width: maxWidth(mesh, dia.a, dia.b), ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, nearGas, outside: false, side: null, included: !p.edge && !nearGas,
+      maxDiameter: dia.length, width: maxWidth(mesh, dia.a, dia.b), ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, nearGas, protrudes: false, outside: false, side: null, included: !p.edge && !nearGas,
     });
   });
   return rename(stones);
@@ -161,6 +162,7 @@ export function kidneyStones(vol: Volume, organs: OrganMap, options: Partial<Sto
   for (const side of sides) {
     const r = kidneyRegion(organs, side); if (!r) continue;
     boxes[side] = kidneyBox(r, vol);
+    let sx = 0, nk = 0; for (let j = 0; j < r.hull.length; j++) if (r.hull[j]) { sx += j % ox; nk++; } const midX = organs.origin[0] + (sx / nk) * organs.spacing[0], inward = side === 'R' ? 1 : -1;
     for (const s of segmentStones(vol, boxes[side]!, options)) {
       let inK = 0, bad = 0, near = 0, n = 0; const step = Math.max(1, Math.floor(s.voxels.length / 400));
       for (let q = 0; q < s.voxels.length; q += step) {
@@ -169,7 +171,9 @@ export function kidneyStones(vol: Volume, organs: OrganMap, options: Partial<Sto
       }
       // Sát lòng ruột (trong 3 mm): thuốc cản quang hoặc phân trong đoạn ruột nằm cạnh thận, không phải sỏi.
       s.side = side; s.outside = inK < 0.5 * n || bad > 0.5 * n; s.nearGas = near > (s.nearGas ? 0 : 0.05 * n);
-      s.included = !s.outside && !s.touchesEdge && !s.nearGas; all.push(s);
+      // Sỏi trong đài luôn được nhu mô bọc kín; chỉ sỏi bể thận mới nhô ra ngoài, và chỉ về phía rốn thận.
+      s.protrudes = inK < 0.95 * n && (s.centroid[0] - midX) * inward < 8;
+      s.included = !s.outside && !s.touchesEdge && !s.nearGas && !s.protrudes; all.push(s);
     }
   }
   return { stones: rename(all), boxes };

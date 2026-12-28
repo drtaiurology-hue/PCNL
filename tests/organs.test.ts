@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildAnatomy, distanceAt, type Anatomy } from '../src/core/anatomy';
-import { findLandmarks, kidneyRegion, organAt, organVolume, ribLevel, segmentOrgans, sinusCentre, tiles, type OrganMap } from '../src/core/organs';
+import { CONTRAST_HU, findLandmarks, kidneyHU, kidneyRegion, organAt, organVolume, ribLevel, segmentOrgans, sinusCentre, tiles, type OrganMap } from '../src/core/organs';
 import { evaluatePath, scanAngles, suggestPaths } from '../src/core/path';
 import { DEMO_CREST, DEMO_RIB12, DEMO_TARGET, makePhantom, phantomOrgans } from '../src/core/phantom';
 import { kidneyStones } from '../src/core/stones';
@@ -12,6 +12,13 @@ beforeAll(async () => {
   m = await segmentOrgans(vol, a, async (img, n) => { for (const v of img) { if (v < seen.lo) seen.lo = v; if (v > seen.hi) seen.hi = v; } return new Uint8Array(n ** 3); });
   m = phantomOrgans(vol);
 }, 60000);
+
+describe('đậm độ nhu mô thận', () => {
+  it('phim không tiêm thuốc ở dưới ngưỡng; thận sáng lên 100 HU thì vượt ngưỡng; không có thận thì không kết luận', () => {
+    expect(kidneyHU(vol, m)).toBeLessThan(CONTRAST_HU); const d = vol.data.map((h) => h + 100); expect(kidneyHU({ ...vol, data: d }, m)).toBeGreaterThan(CONTRAST_HU);
+    expect(kidneyHU(vol, { ...m, labels: new Uint8Array(m.labels.length) })).toBeNaN();
+  });
+});
 
 describe('khung chạy mô hình', () => {
   it('các khối phủ kín mọi lát và chồng nhau', () => { for (const n of [40, 128, 129, 200, 333, 500]) { const t = tiles(n); expect(t[0]).toBe(0); expect(t[t.length - 1] + 128).toBeGreaterThanOrEqual(n); for (let i = 1; i < t.length; i++) { expect(t[i] - t[i - 1]).toBeLessThanOrEqual(77); expect(t[i]).toBeGreaterThan(t[i - 1]); } } });

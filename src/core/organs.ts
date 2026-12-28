@@ -162,3 +162,12 @@ export function maskOn(m: OrganMap, grid: Volume, set: number[]): Uint8Array {
   for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) { const j = organIndex(m, [grid.origin[0] + x * grid.spacing[0], grid.origin[1] + y * grid.spacing[1], grid.origin[2] + z * grid.spacing[2]]); if (j >= 0 && want[m.labels[j]]) out[i] = 1; }
   return out;
 }
+
+/** Trên mức này coi như thận đã ngấm thuốc cản quang (nhu mô không tiêm thuốc khoảng 25–45 HU). */
+export const CONTRAST_HU = 60;
+/** Đậm độ trung vị của nhu mô thận (HU); NaN nếu không thấy thận. */
+export function kidneyHU(vol: Volume, m: OrganMap): number {
+  const out: number[] = [], [nx, ny] = m.dims;
+  for (let i = 0; i < m.labels.length; i++) if (m.labels[i] === L.kidney_right || m.labels[i] === L.kidney_left) out.push(sample(vol, m.origin[0] + (i % nx) * 3, m.origin[1] + (((i / nx) | 0) % ny) * 3, m.origin[2] + ((i / (nx * ny)) | 0) * 3));
+  return out.length < 200 ? NaN : out.sort((a, b) => a - b)[out.length >> 1];
+}

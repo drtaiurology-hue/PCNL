@@ -137,9 +137,9 @@ export const SHIFT_DEFAULTS: Record<Side, Shift> = { R: { cranial: 16.8, ventral
  * Trung bình tự đo trên các cặp phim ngửa và sấp của cùng người (CT COLONOGRAPHY, doi:10.7937/K9/TCIA.2015.NWTESAY1), so với đốt sống ngang mức thận.
  * Ghép hình tự động (scripts/pairs.ts), người không có bệnh thận chọn trước, ruột được bơm khí. Chi tiết: docs/VALIDATION.md.
  */
-export const SHIFT_CTC: Record<Side, Shift> = { R: { cranial: 23, ventral: 2, medial: 10 }, L: { cranial: -1, ventral: 15, medial: 8 } };
+export const SHIFT_CTC: Record<Side, Shift> = { R: { cranial: 24, ventral: 0, medial: 8 }, L: { cranial: -1, ventral: 14, medial: 8 } };
 /** Sai lệch của kế hoạch lập trên phim ngửa khi đối chiếu với phim sấp của cùng người. */
-export const SUPINE_ERROR = { people: 40, kidneys: 72, medianMiss: 24, p90Miss: 50 };
+export const SUPINE_ERROR = { people: 98, kidneys: 165, medianMiss: 28, p90Miss: 54 };
 
 export interface ShiftResult { target: Vec3; geometry: NeedleGeometry; /** Mũi kim cách đài bao xa nếu giữ nguyên góc cũ, mm. */ miss: number }
 /** Cùng điểm vào da, đài dịch theo `s`: góc và độ sâu mới, và độ trượt đích nếu không chỉnh. */
