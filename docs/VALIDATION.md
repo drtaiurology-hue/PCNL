@@ -22,7 +22,13 @@
 - Bản trước đếm nhầm thêm 9 cấu trúc: sụn sườn vôi hóa, thuốc cản quang trong ruột. Quy tắc mới: cấu trúc nhô ra khỏi thận ở phía ngoài, trước hoặc sau thì để nghi ngờ, không tính. Sỏi trong đài luôn được nhu mô bọc, chỉ sỏi bể thận nhô ra và nhô về phía rốn thận.
 - Cùng viên sỏi ở hai phim: viên 20 mm đo được 834 và 706 mm³ (lệch 17 %); viên 9 mm đo được 79 và 67 mm³. Các viên nhỏ hơn 20 mm³ lệch nhau 0–5 mm³.
 
-@@HOLD@@
+**Thử trên 25 người mới**, không dùng khi sửa quy tắc (50 phim): phần mềm đếm 2 cấu trúc, cả hai đều thấy ở cả hai phim.
+
+- Một viên sỏi 10 và 11 mm³.
+- Một mảng vôi dẹt trong nhu mô thận, 65 mm³ ở cả hai phim, 270–294 HU. Không chắc là sỏi hay vôi hóa nhu mô.
+- Không đếm nhầm ruột, xương sườn hay sụn sườn. Quy tắc mới không phải dùng tới ở nhóm này, nên hiệu quả của riêng quy tắc đó chưa được chứng minh trên dữ liệu độc lập.
+
+Phần mềm không phân biệt được sỏi với vôi hóa mạch máu hoặc vôi hóa nhu mô nằm trong vùng thận. Phải xem từng viên trên ảnh.
 
 ## 2. Độ nhạy và sai số thể tích
 
@@ -88,7 +94,7 @@ Giới hạn của phép so này: ruột bơm khí, nín thở khi tỉnh, khôn
 
 ## 5. Tư thế ghi trong phim
 
-2/199 phim (2/100 người) ghi sai tư thế: một phim sấp ghi là ngửa, một phim ngửa ghi là sấp. Phần mềm nhận ra cả hai nhờ vị trí cột sống. Nếu tin theo phim thì điểm vào sẽ bị lật.
+2/249 phim (2/125 người) ghi sai tư thế: một phim sấp ghi là ngửa, một phim ngửa ghi là sấp. Phần mềm nhận ra cả hai nhờ vị trí cột sống. Nếu tin theo phim thì điểm vào sẽ bị lật.
 
 ## 6. Giao diện
 
