@@ -28,7 +28,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2.5px solid var(--focus);outline-offset:2px}
 a{color:var(--main)}
 input,select,textarea{font:inherit;font-size:16px;color:inherit}
-input[type=number],select,textarea{width:100%;background:var(--sheet);border:1px solid var(--ink2);border-radius:5px;padding:6px 8px;min-height:38px}
+input[type=number],input[type=text],select,textarea{width:100%;background:var(--sheet);border:1px solid var(--ink2);border-radius:5px;padding:6px 8px;min-height:38px}
 input[type=range],input[type=checkbox]{accent-color:var(--main)}input[type=range]{height:26px}
 .field{display:block;font-size:13.5px;color:var(--ink2)}.field>*{margin-top:3px;color:var(--ink)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin:8px 0}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;margin:8px 0}
@@ -40,6 +40,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font
 th{font-weight:400;font-size:13px;line-height:1.3;color:var(--ink2);text-align:right;vertical-align:bottom;padding:4px 6px}td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}
 #stones th:nth-child(2),#stones td:nth-child(2),#shift td:first-child{text-align:left}#stones td:first-child,#stones th:first-child{width:30px;padding-left:0}#stones tbody tr{cursor:pointer}#stones tbody tr:hover{background:var(--fill)}#stones tr.out td{color:var(--ink2)}tfoot td{font-weight:600;border-top:2px solid var(--ink)}
 .chip{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#pacs{margin-bottom:8px}.join{display:flex;gap:8px}.join input{flex:1;min-width:0}.join button{flex:none}#pacsBox{margin-bottom:8px}#pacsBar{width:100%}#pacsSeries{display:grid;gap:6px;margin:8px 0}#pacsSeries:empty{display:none}#pacsSeries button{text-align:left;height:auto;overflow-wrap:anywhere}#pacsSeries small{display:block;color:var(--ink2)}
 .msg:empty{display:none}.msg{font-size:14px}.msg.bad,.notes li{background:var(--warnbg);color:var(--warn);border-radius:5px;padding:7px 10px}
 .notes{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px;font-size:14px;line-height:1.45}.notes:empty{display:none}
 .notes li.info{background:var(--fill);color:var(--ink)}

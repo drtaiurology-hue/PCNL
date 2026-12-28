@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Kế hoạch đường vào PCNL",
+  "short_name": "PCNL",
+  "version": "0.3.0",
+  "description": "Dán link PACS để lấy CT, đếm sỏi, đo thể tích và lập đường kim PCNL. Phim chỉ được xử lý trên máy này.",
+  "minimum_chrome_version": "125",
+  "permissions": ["debugger", "activeTab"],
+  "action": { "default_title": "Mở phần mềm lập kế hoạch PCNL" },
+  "background": { "service_worker": "bg.js" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

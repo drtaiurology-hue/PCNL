@@ -11,6 +11,7 @@ npm install
 npm run dev         # chạy khi phát triển
 npm test
 npm run build       # dist/index.html: một file, mở được không cần mạng
+npm run build:ext   # dist-ext/: tiện ích Chrome, Edge, Cốc Cốc; bản duy nhất lấy phim được từ link PACS
 npm run build:web   # dist-web/: trang nhỏ và mô hình để riêng, dùng khi đặt trên máy chủ
 ```
 
@@ -22,6 +23,18 @@ npm run build:web   # dist-web/: trang nhỏ và mô hình để riêng, dùng k
 - Hình C-arm mô phỏng từ CT và góc máy ngắm dọc kim (`src/ui/drr.ts`, `src/core/carm.ts`).
 - Chỉnh góc theo độ xoay và độ nghiêng của thân trên bàn mổ; tự phát hiện phim ghi sai tư thế (`src/core/orient.ts`).
 - Báo cáo PDF, bảng sỏi CSV, mô hình sỏi STL, file kế hoạch JSON.
+
+## Lấy phim từ link PACS
+
+Trình duyệt cấm trang web đọc dữ liệu của trang khác, nên phần này chạy trong bản tiện ích. Tiện ích mở link trong một cửa sổ thật, dùng phiên đăng nhập của người dùng, rồi:
+
+1. Link tải thẳng (`.zip`, `.dcm`, WADO-URI, DICOMweb, Orthanc): tải ngay.
+2. Trình xem dùng chuẩn DICOMweb: tự nhận ra máy chủ từ các yêu cầu của trình xem, liệt kê chuỗi CT, tải đủ từng ảnh. Máy chủ không cho tải nguyên file thì ghép DICOM từ siêu dữ liệu và điểm ảnh. Thiếu một ảnh cũng báo lỗi.
+3. Trình xem khác có tải DICOM về máy: ghi lại ảnh khi trình xem tải, người dùng cuộn hết chuỗi rồi bấm Mở phim. Cách này không biết chắc đã đủ ảnh ở hai đầu chuỗi.
+
+Trình xem chỉ gửi ảnh dựng sẵn (JPEG, PNG) thì không lấy được HU: cần nút Tải xuống hoặc Export DICOM của PACS.
+
+Tiện ích xin quyền `debugger` để đọc phản hồi mạng, và chỉ gắn vào cửa sổ PACS do nó mở. Không dữ liệu nào được gửi tới máy chủ khác. Chuẩn tham chiếu: DICOM PS3.18 Web Services, https://dicom.nema.org/medical/dicom/current/output/html/part18.html
 
 ## Quy ước góc
 

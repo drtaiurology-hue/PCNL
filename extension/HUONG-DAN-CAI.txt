@@ -1,0 +1,16 @@
+CÀI TIỆN ÍCH LẤY PHIM TỪ LINK PACS (Chrome, Edge, Cốc Cốc trên máy tính)
+
+1. Giải nén file .zip này vào một thư mục cố định, ví dụ Documents\PCNL. Đừng xóa thư mục sau khi cài.
+2. Mở trang chrome://extensions (Edge: edge://extensions) và bật "Chế độ dành cho nhà phát triển" (Developer mode).
+3. Bấm "Tải tiện ích đã giải nén" (Load unpacked) và chọn thư mục vừa giải nén, tức thư mục có file manifest.json.
+4. Bấm biểu tượng mảnh ghép cạnh thanh địa chỉ, ghim "Kế hoạch đường vào PCNL".
+
+DÙNG
+- Bấm biểu tượng tiện ích để mở phần mềm, dán link PACS, bấm "Lấy phim".
+- Đang xem phim trên PACS thì bấm biểu tượng ngay tại đó: link được điền sẵn.
+- Cửa sổ PACS mở ra thì đăng nhập như thường lệ nếu được hỏi.
+- Trình duyệt hiện dòng "đang gỡ lỗi trình duyệt này" trong lúc lấy phim. Đừng bấm Hủy: bấm Hủy là dừng lấy phim.
+
+LƯU Ý
+- Chỉ lấy phim bạn có quyền xem. Phim được xử lý ngay trên máy này.
+- Luôn đối chiếu họ tên, mã bệnh nhân và số lát trên phần mềm với PACS trước khi dùng kết quả.

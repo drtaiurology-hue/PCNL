@@ -9,6 +9,9 @@ const TS = {
 };
 export const isEncapsulated = (ts: string) => ts === TS.rle || TS.jll.includes(ts) || TS.jls.includes(ts) || TS.j2k.includes(ts) || ts.startsWith('1.2.840.10008.1.2.4');
 
+/** Kiểu nén mà phần mềm giải được. */
+export const canDecode = (ts: string) => [TS.implicit, TS.explicit, TS.deflated, TS.big, TS.rle, ...TS.jll, ...TS.jls, ...TS.j2k].includes(ts);
+
 let jls: Promise<any> | undefined, j2k: Promise<any> | undefined;
 const loadJls = () => (jls ??= import('@cornerstonejs/codec-charls/decode' as string).then((m: any) => (m.default ?? m)()));
 const loadJ2k = () => (j2k ??= import('@cornerstonejs/codec-openjpeg/decode' as string).then((m: any) => (m.default ?? m)()));

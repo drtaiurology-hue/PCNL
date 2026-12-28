@@ -1,4 +1,5 @@
 import './style.css';
+import { initPacs } from './pacs';
 import { buildAnatomy, spineAt, type Anatomy } from '../core/anatomy';
 import { carmAngles, FLAT, tableAngles, type Posture } from '../core/carm';
 import { buildVolume, groupSeries, isProne, type Series } from '../core/dicom';
@@ -452,6 +453,7 @@ async function openPlan(f: File) {
 
 // ---------- Sự kiện ----------
 {
+  initPacs(take);
   $('pickDir').onclick = () => inp('fDir').click(); $('pickFile').onclick = () => inp('fFile').click();
   for (const id of ['fDir', 'fFile']) inp(id).onchange = async () => { const f = [...inp(id).files!]; inp(id).value = ''; await take(f); };
   const drop = $('drop');

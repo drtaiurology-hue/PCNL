@@ -4,3 +4,5 @@ dist-web
 *.dcm
 .DS_Store
 pcnl-planner.html
+dist-ext
+*.zip

@@ -22,6 +22,15 @@
           <button class="main" id="pickDir">Chọn thư mục DICOM</button>
           <button id="pickFile">Chọn file .zip hoặc .dcm</button>
         </div>
+        <form id="pacs">
+          <label class="field" for="pacsUrl">Hoặc dán link PACS</label>
+          <div class="join"><input type="text" id="pacsUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" required><button>Lấy phim</button></div>
+        </form>
+        <div id="pacsBox" hidden>
+          <p id="pacsMsg" class="msg" role="status"></p><progress id="pacsBar" max="1" hidden></progress>
+          <div id="pacsSeries"></div>
+          <div class="row"><button type="button" class="main" id="pacsOpen" hidden>Mở phim</button><button type="button" id="pacsStop" hidden>Dừng</button></div>
+        </div>
         <button class="link" id="demo">Mở ca mẫu mô phỏng để xem thử</button>
         <input type="file" id="fDir" webkitdirectory multiple hidden><input type="file" id="fFile" multiple accept=".zip,.dcm,.ima,application/zip,application/dicom,*/*" hidden>
       </div>
