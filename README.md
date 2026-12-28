@@ -10,7 +10,7 @@ Mở https://drtaiurology-hue.github.io/PCNL/, kéo thả thư mục DICOM hoặ
 
 ## Tiện ích lấy phim từ PACS (tùy chọn)
 
-Tải `pcnl-tien-ich-pacs.zip` ở mục [Releases](https://github.com/drtaiurology-hue/PCNL/releases/latest), giải nén rồi làm theo `HUONG-DAN-CAI.txt`. Dùng cho Chrome, Edge, Cốc Cốc trên máy tính.
+Tải [pcnl-tien-ich-pacs.zip](https://drtaiurology-hue.github.io/PCNL/pcnl-tien-ich-pacs.zip) (15 MB), giải nén rồi làm theo `HUONG-DAN-CAI.txt`. Dùng cho Chrome, Edge, Cốc Cốc trên máy tính.
 
 ## Chạy từ mã nguồn
 
@@ -20,6 +20,7 @@ npm run dev         # chạy khi phát triển
 npm test
 npm run build       # dist/index.html: một file, mở được không cần mạng
 npm run build:ext   # dist-ext/: tiện ích Chrome, Edge, Cốc Cốc; bản duy nhất lấy phim được từ link PACS
+npm run zip:ext     # đóng gói lại pcnl-tien-ich-pacs.zip
 npm run web         # dựng lại trang GitHub Pages: index.html, ai-model.bin, ai-wasm.bin ở thư mục gốc
 ```
 
