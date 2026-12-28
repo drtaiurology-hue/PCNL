@@ -1,3 +1,4 @@
+import { L, type OrganMap } from './organs';
 import type { StudyMeta, Vec3, Volume } from './types';
 
 export interface Ball { c: Vec3; r: Vec3; hu: number }
@@ -12,7 +13,7 @@ export const DEMO_STONES: Ball[] = [
 /** Đài dưới sau và cổ đài của ca mẫu (thận phải). */
 export const DEMO_TARGET: Vec3 = [-69, 38, -30];
 export const DEMO_AXIS: Vec3 = [-56, 25, -10];
-export const DEMO_RIB12: Vec3 = [-111, 59, 27];
+export const DEMO_RIB12: Vec3 = [-115, 46, 24];
 export const DEMO_CREST: Vec3 = [-95, 55, -99];
 
 const META: StudyMeta = {
@@ -118,4 +119,27 @@ export function makePhantom(o: PhantomOptions = {}): Volume {
   const data = new Int16Array(f.length);
   for (let i = 0, k = 0; i < f.length; i++) { if (i % 257 === 0) k = (rand() * 65537) | 0; data[i] = Math.max(-1024, Math.round(f[i] + tab[k])); if (++k >= 65537) k = 0; }
   return { data, dims, spacing: [...spacing], origin: [...origin], meta: { ...META, sliceThickness: spacing[2] }, warnings: [] };
+}
+
+/** Nhãn cơ quan theo đúng hình học của mô hình số. */
+function phantomLabel(x: number, y: number, z: number): number {
+  const e = (c: Vec3, r: Vec3) => ((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2 < 1;
+  for (const s of [-1, 1]) {
+    if (e([s * 62, 25, 0], [27, 25, 56])) return e([s * 47, 22, 0], [13, 10, 17]) ? 0 : s < 0 ? L.kidney_right : L.kidney_left;
+    if (Math.hypot(x - s * (118 - 0.033 * (z + 140)), y + 23) < 17 && z < 40) return L.colon;
+    if (e([s * 78, 10, 165], [48, 56, 78])) return s < 0 ? L.lung_right : L.lung_left;
+    for (let t = 0.22; t <= 1.02; t += 0.06) if (Math.hypot(x - s * 137 * Math.sin(t), y - 78 * Math.cos(t) - 4, z - 52 + 28 * t) < 5) return s < 0 ? L.rib12_right : L.rib12_left;
+    for (let t = 0.22; t <= 1.75; t += 0.06) if (Math.hypot(x - s * 137 * Math.sin(t), y - 78 * Math.cos(t) - 4, z - 84 + 28 * t) < 5) return s < 0 ? L.rib11_right : L.rib11_left;
+    for (let t = 0.35; t < 1.5; t += 0.07) if (Math.hypot(x - s * 122 * Math.sin(t), y - 62 * Math.cos(t) - 10) < 5 && z < -98 - 65 * (t - 0.75) ** 2) return s < 0 ? L.hip_right : L.hip_left;
+  }
+  if (e([-75, -20, 85], [65, 52, 62])) return L.liver;
+  if (Math.abs(x) < 23 && y > 5 && y < 82) return L.lumbar;
+  return 0;
+}
+
+/** Bản đồ cơ quan dựng sẵn cho ca mẫu, thay cho mô hình học máy (vốn chỉ học trên người thật). */
+export function phantomOrgans(v: Volume): OrganMap {
+  const dims = v.dims.map((n, k) => Math.floor((n * v.spacing[k]) / 3)) as Vec3, labels = new Uint8Array(dims[0] * dims[1] * dims[2]);
+  for (let z = 0, i = 0; z < dims[2]; z++) for (let y = 0; y < dims[1]; y++) for (let x = 0; x < dims[0]; x++, i++) labels[i] = phantomLabel(v.origin[0] + 3 * x, v.origin[1] + 3 * y, v.origin[2] + 3 * z);
+  return { labels, dims, spacing: [3, 3, 3], origin: [...v.origin] };
 }

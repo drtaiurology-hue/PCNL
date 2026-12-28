@@ -27,7 +27,7 @@ export function marchingCubes(f: ArrayLike<number>, dims: Vec3, spacing: Vec3, o
         }
         v[e] = cache[key];
       }
-      for (let i = c * 16; triTable[i] !== -1; i += 3) idx.push(v[triTable[i]], v[triTable[i + 2]], v[triTable[i + 1]]);
+      for (let i = c * 16; triTable[i] !== -1; i += 3) idx.push(v[triTable[i]], v[triTable[i + 1]], v[triTable[i + 2]]); // pháp tuyến hướng ra ngoài
     }
     [lo, hi] = [hi, lo]; hi.fill(-1);
   }
@@ -57,6 +57,19 @@ export function maxDiameter(m: Mesh): { length: number; a: Vec3; b: Vec3 } {
   for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
     const a = at(q[i]), b = at(q[j]), l = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     if (l > best.length) best = { length: l, a, b };
+  }
+  return best;
+}
+
+/** Bề rộng lớn nhất theo phương vuông góc với trục dài a–b (mm). */
+export function maxWidth(m: Mesh, a: Vec3, b: Vec3): number {
+  const p = m.positions, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1, k = Math.abs(d[0]) < 0.6 * l ? [1, 0, 0] : [0, 1, 0];
+  let u = [d[1] * k[2] - d[2] * k[1], d[2] * k[0] - d[0] * k[2], d[0] * k[1] - d[1] * k[0]]; const n = Math.hypot(u[0], u[1], u[2]) || 1; u = u.map((v) => v / n);
+  const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]].map((v) => v / l); let best = 0;
+  for (let t = 0; t < 36; t++) {
+    const c = Math.cos((t * Math.PI) / 36), s = Math.sin((t * Math.PI) / 36), e = [0, 1, 2].map((i) => c * u[i] + s * w[i]); let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < p.length; i += 3) { const q = p[i] * e[0] + p[i + 1] * e[1] + p[i + 2] * e[2]; if (q < lo) lo = q; if (q > hi) hi = q; }
+    best = Math.max(best, hi - lo);
   }
   return best;
 }

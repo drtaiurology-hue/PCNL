@@ -1,3 +1,4 @@
+import type { OrganMap } from '../core/organs';
 import type { Stone } from '../core/stones';
 import { add, cross, dot, mul, sub, unit, type Box, type Vec3, type Volume } from '../core/types';
 import { volumeMax } from '../core/volume';
@@ -7,6 +8,7 @@ export interface Mark { p: Vec3; color: string; text: string }
 export interface Overlay {
   cross: Vec3; box: Box | null; labels: Labels | null; stones: Stone[]; colors: string[]; marks: Mark[];
   needle: { entry: Vec3; target: Vec3; shifted: Vec3 | null } | null; midline: ((z: number) => number) | null;
+  /** Màu từng nhãn cơ quan (null = không vẽ). */ organs?: { map: OrganMap; colors: (number[] | null)[] } | null; ruler?: [Vec3, Vec3] | null;
 }
 export type Plane = 'ax' | 'sa' | 'co' | 'n1' | 'n2';
 interface Frame { c: Vec3; u: Vec3; v: Vec3; n: Vec3 }
@@ -16,7 +18,7 @@ const NAMES: [Vec3, string][] = [[[1, 0, 0], 'L'], [[-1, 0, 0], 'R'], [[0, 1, 0]
 
 /** Một khung nhìn cắt lát theo mặt phẳng bất kỳ. */
 export class SliceView {
-  plane: Plane; mmPerPx = 1; pan: [number, number] = [0, 0]; phi = 0; proneAxial = true;
+  plane: Plane; mmPerPx = 1; pan: [number, number] = [0, 0]; phi = 0; proneAxial = true; /** Bề dày lát MIP (mm), 0 = lát đơn. */ slab = 0;
   private img: ImageData | null = null; private off = document.createElement('canvas');
   frame: Frame = { c: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] };
   constructor(readonly canvas: HTMLCanvasElement, plane: Plane) { this.plane = plane; }
@@ -54,14 +56,29 @@ export class SliceView {
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     this.frame = this.place(vol, o);
     if (!this.img || this.img.width !== W || this.img.height !== H) { this.img = new ImageData(W, H); this.off.width = W; this.off.height = H; }
-    this.reslice(vol, o, wl);
+    this.reslice(vol, o, wl); if (o.organs) this.tint(o.organs);
     this.off.getContext('2d')!.putImageData(this.img, 0, 0);
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(this.off, 0, 0, W, H);
     this.overlay(g, vol, o, W, H);
   }
 
+  /** Tô nhạt và viền từng cơ quan đã nhận diện. */
+  private tint({ map, colors }: { map: OrganMap; colors: (number[] | null)[] }) {
+    const { width: W, height: H, data: px } = this.img!, f = this.frame, k = this.mmPerPx, p0 = this.toWorldPoint(0.5, 0.5), row = new Uint8Array(W), prev = new Uint8Array(W), d = map.dims, u = f.u.map((v) => (v * k) / 3), v = f.v.map((q) => (q * k) / 3), b = p0.map((q, i) => (q - map.origin[i]) / 3 + 0.5);
+    for (let y = 0, q = 0; y < H; y++) {
+      let X = b[0] + v[0] * y, Y = b[1] + v[1] * y, Z = b[2] + v[2] * y;
+      for (let x = 0; x < W; x++, q += 4, X += u[0], Y += u[1], Z += u[2]) {
+        const l = X < 0 || Y < 0 || Z < 0 || X >= d[0] || Y >= d[1] || Z >= d[2] ? 0 : map.labels[((Z | 0) * d[1] + (Y | 0)) * d[0] + (X | 0)]; row[x] = l;
+        const left = x ? row[x - 1] : l, up = y ? prev[x] : l, edge = l !== left || l !== up, c = colors[l] ?? (edge ? colors[left] ?? colors[up] : null); if (!c) continue;
+        const a = edge ? 0.75 : 0.13; px[q] += (c[0] - px[q]) * a; px[q + 1] += (c[1] - px[q + 1]) * a; px[q + 2] += (c[2] - px[q + 2]) * a;
+      }
+      prev.set(row);
+    }
+  }
+
   private reslice(vol: Volume, o: Overlay, [c, w]: [number, number]) {
+    const st = Math.min(...vol.spacing), m = this.slab > 0 ? Math.max(1, Math.round(this.slab / 2 / st)) : 0, dn = this.frame.n.map((v, i) => (v * st) / vol.spacing[i]);
     const { width: W, height: H, data: px } = this.img!, [nx, ny, nz] = vol.dims, d = vol.data, f = this.frame, k = this.mmPerPx, inv = vol.spacing.map((s) => 1 / s);
     const p0 = sub(this.toWorldPoint(0.5, 0.5), vol.origin).map((v, i) => v * inv[i]), du = f.u.map((v, i) => v * k * inv[i]), dv = f.v.map((v, i) => v * k * inv[i]);
     const lab = o.labels, col = o.colors.map(rgb), lo = c - w / 2, gain = 255 / w, sz = nx * ny;
@@ -73,7 +90,9 @@ export class SliceView {
           const x0 = Math.min(fx | 0, nx - 2), y0 = Math.min(fy | 0, ny - 2), z0 = Math.min(fz | 0, nz - 2), a = fx - x0, e = fy - y0, t = fz - z0, i = x0 + nx * (y0 + ny * z0);
           const h0 = (d[i] * (1 - a) + d[i + 1] * a) * (1 - e) + (d[i + nx] * (1 - a) + d[i + nx + 1] * a) * e;
           const h1 = t < 1e-3 ? h0 : (d[i + sz] * (1 - a) + d[i + sz + 1] * a) * (1 - e) + (d[i + sz + nx] * (1 - a) + d[i + sz + nx + 1] * a) * e;
-          r = gg = b = Math.max(0, Math.min(255, (h0 * (1 - t) + h1 * t - lo) * gain));
+          let h = h0 * (1 - t) + h1 * t;
+          for (let q = -m; q <= m; q++) if (q) { const X = Math.round(fx + q * dn[0]), Y = Math.round(fy + q * dn[1]), Z = Math.round(fz + q * dn[2]); if (X >= 0 && Y >= 0 && Z >= 0 && X < nx && Y < ny && Z < nz) { const e2 = d[X + nx * (Y + ny * Z)]; if (e2 > h) h = e2; } }
+          r = gg = b = Math.max(0, Math.min(255, (h - lo) * gain));
           if (lab) {
             const lx = Math.round(fx) - lab.lo[0], ly = Math.round(fy) - lab.lo[1], lz = Math.round(fz) - lab.lo[2];
             if (lx >= 0 && ly >= 0 && lz >= 0 && lx < lab.dims[0] && ly < lab.dims[1] && lz < lab.dims[2]) {
@@ -113,6 +132,9 @@ export class SliceView {
       if (shifted) { const s = this.toScreen(shifted); g.setLineDash([3, 3]); g.strokeStyle = '#ff9ad5'; g.lineWidth = 1.5; g.beginPath(); g.arc(s[0], s[1], 7, 0, 7); g.stroke(); g.setLineDash([]); }
     }
     for (const m of o.marks) { const s = this.toScreen(m.p); this.dot(g, s, m.color, m.text, Math.abs(s[2]) < 4); }
+    if (o.ruler) { const [p, q] = o.ruler, a = this.toScreen(p), b = this.toScreen(q); if (Math.abs(a[2]) < 3 && Math.abs(b[2]) < 3) {
+      g.lineWidth = 3.5; g.strokeStyle = '#000a'; line(a, b); g.lineWidth = 1.75; g.strokeStyle = '#fff'; line(a, b); for (const e of [a, b]) { g.beginPath(); g.arc(e[0], e[1], 3, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+      const t = `${Math.hypot(...sub(p, q)).toFixed(1).replace('.', ',')} mm`, x = (a[0] + b[0]) / 2 + 10, y = (a[1] + b[1]) / 2 - 10; g.textAlign = 'left'; g.font = '600 14px "Be Vietnam Pro", sans-serif'; g.lineWidth = 4; g.strokeStyle = '#000c'; g.strokeText(t, x, y); g.fillStyle = '#fff'; g.fillText(t, x, y); } }
     // Chữ chỉ hướng cơ thể
     const name = (v: Vec3) => NAMES.map(([d, n]) => [dot(d, v), n] as const).filter(([k]) => k > 0.38).sort((a, b) => b[0] - a[0]).slice(0, 2).map((e) => e[1]).join('');
     g.fillStyle = '#d9f2ef'; g.font = '600 13px "Be Vietnam Pro", sans-serif';

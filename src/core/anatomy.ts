@@ -1,3 +1,4 @@
+import { L, maskOn, type OrganMap } from './organs';
 import type { Vec3, Volume } from './types';
 import { downsample, sample, toIndex, toWorld } from './volume';
 
@@ -8,9 +9,10 @@ const BONE_HU = 200;
 export interface Anatomy {
   /** Lưới thô ~2,5 mm dùng cho mặt nạ và khoảng cách. */ grid: Volume;
   body: Uint8Array; bone: Uint8Array;
-  /** 1 = khí phổi, 2 = khí trong ổ bụng (thường là ruột). */ air: Uint8Array;
+  /** 1 = phổi, 2 = ruột (khí trong ổ bụng, và ruột do mô hình nhận ra). */ air: Uint8Array;
   dBone: Float32Array; dLung: Float32Array; dGas: Float32Array;
   hasLung: boolean; hasGas: boolean;
+  /** Khoảng cách tới gan, lách và tạng khác (túi mật, dạ dày, tụy, mạch máu lớn); null khi chưa nhận diện cơ quan. */ dLiver: Float32Array | null; dSpleen: Float32Array | null; dOther: Float32Array | null;
   /** Tọa độ x của đường mỏm gai tại từng lát lưới, NaN nếu không thấy. */ spineX: Float32Array;
 }
 
@@ -67,7 +69,7 @@ export function distanceTransform(mask: Uint8Array, dims: Vec3, spacing: Vec3): 
  * `ignore`: chỉ số điểm ảnh sỏi, không tính là xương. `target`: cấu trúc đậm độ cao chứa đài đích
  * (thuốc cản quang trong đài bể thận) cũng không tính là xương.
  */
-export function buildAnatomy(vol: Volume, ignore: Uint32Array[] = [], target?: Vec3): Anatomy {
+export function buildAnatomy(vol: Volume, ignore: Uint32Array[] = [], target?: Vec3, organs?: OrganMap | null): Anatomy {
   const grid = downsample(vol, 2.5), dims = grid.dims, [mx, my, mz] = dims, n = mx * my * mz, cell = grid.spacing[0] * grid.spacing[1] * grid.spacing[2];
   const f = grid.spacing.map((s, k) => Math.round(s / vol.spacing[k])) as Vec3, [nx, ny] = vol.dims;
   // Thân người: ngưỡng, tách khỏi bàn chụp, lấy khối lớn nhất, lấp đầy khoang khí theo từng lát.
@@ -106,6 +108,8 @@ export function buildAnatomy(vol: Volume, ignore: Uint32Array[] = [], target?: V
   const dense = new Uint8Array(n); for (let i = 0; i < n; i++) dense[i] = body[i] && cnt[i] >= need ? 1 : 0;
   let skip: Uint8Array = new Uint8Array(n); for (const s of ignore) for (const i of s) { const c = cellOf(i); if (c >= 0) skip[c] = 1; }
   skip = morph(skip, dims, true); for (let i = 0; i < n; i++) if (skip[i]) dense[i] = 0;
+  const bowel = organs ? maskOn(organs, grid, [L.colon, L.small_bowel]) : null, lungs2 = organs ? maskOn(organs, grid, [L.lung_right, L.lung_left]) : null;
+  if (organs) { const gut = maskOn(organs, grid, [L.colon, L.small_bowel, L.stomach]); for (let i = 0; i < n; i++) if (gut[i]) dense[i] = 0; } // thuốc cản quang trong lòng ruột không phải xương
   const ti = target && toIndex(grid, target).map(Math.round), bone = new Uint8Array(n);
   components(dense, dims, (c) => {
     if (c.length * cell < 300) return;
@@ -123,6 +127,10 @@ export function buildAnatomy(vol: Volume, ignore: Uint32Array[] = [], target?: V
     if (lung) hasLung = true; else hasGas = true;
     for (const i of c) air[i] = lung ? 1 : 2;
   });
+  if (bowel && lungs2) for (let i = 0; i < n; i++) {
+    if (lungs2[i]) { air[i] = 1; hasLung = true; } // mô hình và ngưỡng khí bổ sung cho nhau: lấy hợp của hai cách
+    else if (bowel[i]) { air[i] = 2; hasGas = true; }
+  }
   const only = (k: number) => air.map((v) => (v === k ? 1 : 0)) as Uint8Array;
   // Đường mỏm gai: điểm xương sau nhất gần trục giữa thân.
   const raw = new Float32Array(mz).fill(NaN);
@@ -138,7 +146,8 @@ export function buildAnatomy(vol: Volume, ignore: Uint32Array[] = [], target?: V
     const a = [...raw.slice(Math.max(0, z - win), z + win + 1)].filter((v) => !Number.isNaN(v)).sort((x, y) => x - y);
     return a.length ? a[a.length >> 1] : NaN;
   });
-  return { grid, body, bone, air, hasLung, hasGas, spineX, dBone: distanceTransform(bone, dims, grid.spacing), dLung: distanceTransform(only(1), dims, grid.spacing), dGas: distanceTransform(only(2), dims, grid.spacing) };
+  const far = (set: number[]) => (organs ? distanceTransform(maskOn(organs, grid, set), dims, grid.spacing) : null);
+  return { grid, body, bone, air, hasLung, hasGas, spineX, dLiver: far([L.liver]), dSpleen: far([L.spleen]), dOther: far([L.gallbladder, L.stomach, L.pancreas, L.vessels]), dBone: distanceTransform(bone, dims, grid.spacing), dLung: distanceTransform(only(1), dims, grid.spacing), dGas: distanceTransform(only(2), dims, grid.spacing) };
 }
 
 const cellAt = (a: Anatomy, p: Vec3): number => {

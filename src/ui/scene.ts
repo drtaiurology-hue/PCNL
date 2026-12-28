@@ -9,7 +9,7 @@ const v3 = (p: Vec3) => new THREE.Vector3(...p);
 /** Cảnh 3D trong hệ LPS; trục lên của máy ảnh = phía lưng, tức bệnh nhân nằm sấp. */
 export class Scene3D {
   private r: THREE.WebGLRenderer; private s = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(32, 1, 1, 6000); private ctl: OrbitControls;
-  private body = new THREE.Group(); private stones = new THREE.Group(); private plan = new THREE.Group();
+  private body = new THREE.Group(); private stones = new THREE.Group(); private plan = new THREE.Group(); private organs = new THREE.Group(); private patch = new THREE.Group();
   private skinMat = new THREE.MeshPhongMaterial({ color: 0xe0b49a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, shininess: 8 });
   private queued = false; private center: Vec3 = [0, 0, 0]; private size: Vec3 = [300, 200, 300];
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -17,7 +17,7 @@ export class Scene3D {
     this.s.background = new THREE.Color(0x0c2321);
     this.cam.up.set(0, 1, 0);
     this.ctl = new OrbitControls(this.cam, canvas); this.ctl.addEventListener('change', () => this.render()); this.ctl.maxPolarAngle = Math.PI;
-    this.s.add(new THREE.HemisphereLight(0xffffff, 0x456360, 1.1)); const l = new THREE.DirectionalLight(0xffffff, 1.5); this.cam.add(l); l.position.set(0.4, 0.8, 1); this.s.add(this.cam, this.body, this.stones, this.plan);
+    this.s.add(new THREE.HemisphereLight(0xffffff, 0x456360, 1.1)); const l = new THREE.DirectionalLight(0xffffff, 1.5); this.cam.add(l); l.position.set(0.4, 0.8, 1); this.s.add(this.cam, this.body, this.organs, this.patch, this.stones, this.plan);
     new ResizeObserver(() => this.render()).observe(canvas);
   }
   render() { if (this.queued) return; this.queued = true; requestAnimationFrame(() => { this.queued = false; this.now(); }); }
@@ -39,6 +39,14 @@ export class Scene3D {
     const b = this.tri(bone, new THREE.MeshPhongMaterial({ color: 0xf0e7d2, shininess: 12, side: THREE.DoubleSide })), k = this.tri(skin, this.skinMat); k.renderOrder = 5;
     const c = this.center; this.body.add(b, k, this.label('Đầu', [c[0], c[1], hi[2] + 8]), this.label('Chân', [c[0], c[1], lo[2] - 8]), this.label('Phải', [lo[0] + 8, c[1], c[2]]), this.label('Trái', [hi[0] - 8, c[1], c[2]]));
     this.view('back');
+  }
+  setOrgans(list: { mesh: Tri; color: string; opacity: number }[]) {
+    this.clear(this.organs); for (const o of list) { const m = this.tri(o.mesh, new THREE.MeshPhongMaterial({ color: o.color, transparent: true, opacity: o.opacity, depthWrite: false, side: THREE.DoubleSide, shininess: 20 })); m.renderOrder = 3; this.organs.add(m); } this.render();
+  }
+  showOrgans(on: boolean) { this.organs.visible = on; this.render(); }
+  /** Vùng da tương ứng với các hướng kim đã quét: màu theo dung sai, xám là hướng bị loại. */
+  setPatch(p: { positions: Float32Array; colors: Float32Array; indices: Uint32Array } | null) {
+    this.clear(this.patch); if (p) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.positions, 3)); g.setAttribute('color', new THREE.BufferAttribute(p.colors, 4)); g.setIndex(new THREE.BufferAttribute(p.indices, 1)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.renderOrder = 5.5; this.patch.add(m); } this.render();
   }
   setSkin(opacity: number) { this.skinMat.opacity = opacity; this.skinMat.visible = opacity > 0.01; this.render(); }
   setStones(list: { mesh: Tri; color: string }[]) { this.clear(this.stones); for (const s of list) this.stones.add(this.front(this.tri(s.mesh, new THREE.MeshPhongMaterial({ color: s.color, emissive: s.color, emissiveIntensity: 0.25, shininess: 40, side: THREE.DoubleSide, transparent: true })))); this.render(); }

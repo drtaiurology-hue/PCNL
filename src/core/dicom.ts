@@ -1,3 +1,4 @@
+import { fixOrientation } from './orient';
 import dicomParser from 'dicom-parser';
 import { decodeFrame, isEncapsulated, type PixelInfo } from './codecs';
 import { cross, deg, dot, type StudyMeta, type Vec3, type Volume } from './types';
@@ -156,7 +157,7 @@ export async function buildVolume(series: Series, onProgress: (f: number) => voi
     }
   };
   await Promise.all(Array.from({ length: 6 }, worker));
-  return { data, dims, spacing, origin, meta: series.meta, warnings: [...series.notes] };
+  return fixOrientation({ data, dims, spacing, origin, meta: series.meta, warnings: [...series.notes] });
 }
 
 export const isProne = (pos: string) => /P$/.test(pos);

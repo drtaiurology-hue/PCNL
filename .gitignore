@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-web
 *.dcm
 .DS_Store
 pcnl-planner.html

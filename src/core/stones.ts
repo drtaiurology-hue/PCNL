@@ -1,14 +1,16 @@
-import { marchingCubes, maxDiameter, type Mesh } from './mesh';
-import type { Box, Vec3, Volume } from './types';
+import { marchingCubes, maxDiameter, maxWidth, type Mesh } from './mesh';
+import { kidneyRegion, L, organIndex, type OrganMap } from './organs';
+import type { Box, Side, Vec3, Volume } from './types';
 import { toIndex, toWorld } from './volume';
 
 export interface Stone {
-  id: string; voxels: Uint32Array; volume: number; maxDiameter: number; ends: [Vec3, Vec3];
+  id: string; voxels: Uint32Array; volume: number; maxDiameter: number; /** Bề rộng lớn nhất vuông góc với trục dài (mm). */ width: number; ends: [Vec3, Vec3];
   meanHU: number; refHU: number; threshold: number; centroid: Vec3; mesh: Mesh;
   /** Chạm biên vùng khoanh: thường là xương hoặc sỏi bị cắt mất. */
   touchesEdge: boolean;
   /** Sát khí ruột (≤ 5 mm): thường là chất trong lòng đại tràng. */
-  nearGas: boolean; included: boolean;
+  nearGas: boolean;
+  /** Nằm ngoài vùng thận do mô hình nhận ra (chỉ xét khi đã nhận diện cơ quan). */ outside: boolean; side: Side | null; included: boolean;
 }
 export interface StoneOptions {
   /** Ngưỡng dò ban đầu (HU). */ seedHU: number; /** Đậm độ vùng lõi tối thiểu (HU). */ minPeak: number;
@@ -132,15 +134,48 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
     stones.push({
       id: '', volume, meanHU: sum / p.vox.length, refHU: p.ref, threshold: p.thr, centroid: world(c.map((v) => v / p.vox.length)),
       voxels: Uint32Array.from(p.vox, (i) => lo[0] + (i % sy) + nx * (lo[1] + (((i / sy) | 0) % m[1]) + ny * (lo[2] + ((i / sz) | 0)))),
-      maxDiameter: dia.length, ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, nearGas, included: !p.edge && !nearGas,
+      maxDiameter: dia.length, width: maxWidth(mesh, dia.a, dia.b), ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, nearGas, outside: false, side: null, included: !p.edge && !nearGas,
     });
   });
+  return rename(stones);
+}
+
+function rename(stones: Stone[]): Stone[] {
   stones.sort((a, b) => Number(b.included) - Number(a.included) || b.volume - a.volume);
-  let ok = 0, no2 = 0; for (const s of stones) s.id = s.included ? `S${++ok}` : `X${++no2}`;
+  let ok = 0, no = 0; for (const s of stones) s.id = s.included ? `S${++ok}` : `X${++no}`;
   return stones;
+}
+
+/** Hộp bao vùng thận, chừa 8 mm để sỏi sát bao thận không chạm biên. */
+export const kidneyBox = (r: { min: Vec3; max: Vec3 }, vol: Volume): Box => ({
+  min: r.min.map((v, k) => Math.max(vol.origin[k], v - 8)) as Vec3, max: r.max.map((v, k) => Math.min(vol.origin[k] + (vol.dims[k] - 1) * vol.spacing[k], v + 8)) as Vec3,
+});
+
+/**
+ * Tìm sỏi ở cả hai thận dựa vào bản đồ cơ quan: chỉ tính cấu trúc có quá nửa thể tích nằm trong vùng thận
+ * (nhu mô, xoang, bể thận) và không nằm trong lòng ruột hay trong xương.
+ */
+export function kidneyStones(vol: Volume, organs: OrganMap, options: Partial<StoneOptions> = {}, sides: Side[] = ['R', 'L']): { stones: Stone[]; boxes: Partial<Record<Side, Box>> } {
+  const all: Stone[] = [], boxes: Partial<Record<Side, Box>> = {}, [nx, ny] = vol.dims, bone = new Set<number>([L.ribs, L.rib11_left, L.rib11_right, L.rib12_left, L.rib12_right, L.lumbar, L.spine]), gut = new Set<number>([L.colon, L.small_bowel, L.stomach]);
+  const [ox, oy] = organs.dims, around = [0, 1, -1, ox, -ox, ox * oy, -ox * oy];
+  for (const side of sides) {
+    const r = kidneyRegion(organs, side); if (!r) continue;
+    boxes[side] = kidneyBox(r, vol);
+    for (const s of segmentStones(vol, boxes[side]!, options)) {
+      let inK = 0, bad = 0, near = 0, n = 0; const step = Math.max(1, Math.floor(s.voxels.length / 400));
+      for (let q = 0; q < s.voxels.length; q += step) {
+        const i = s.voxels[q], j = organIndex(organs, toWorld(vol, [i % nx, ((i / nx) | 0) % ny, (i / (nx * ny)) | 0])); n++; if (j < 0) continue;
+        if (r.mask[j]) inK++; if (bone.has(organs.labels[j])) bad++; if (around.some((e) => gut.has(organs.labels[j + e]))) near++;
+      }
+      // Sát lòng ruột (trong 3 mm): thuốc cản quang hoặc phân trong đoạn ruột nằm cạnh thận, không phải sỏi.
+      s.side = side; s.outside = inK < 0.5 * n || bad > 0.5 * n; s.nearGas = near > (s.nearGas ? 0 : 0.05 * n);
+      s.included = !s.outside && !s.touchesEdge && !s.nearGas; all.push(s);
+    }
+  }
+  return { stones: rename(all), boxes };
 }
 
 export const summarize = (stones: Stone[]) => {
   const s = stones.filter((x) => x.included);
-  return { count: s.length, volume: s.reduce((a, b) => a + b.volume, 0), largest: s.reduce((a, b) => Math.max(a, b.maxDiameter), 0) };
+  return { count: s.length, volume: s.reduce((a, b) => a + b.volume, 0), largest: s.reduce((a, b) => Math.max(a, b.maxDiameter), 0), /** Tổng dài × rộng (mm²), dùng cho mục S của S.T.O.N.E. */ area: s.reduce((a, b) => a + b.maxDiameter * b.width, 0) };
 };
