@@ -1,4 +1,4 @@
-/** Cấy sỏi cầu biết trước thể tích vào nhu mô gan của CT thật (nhiễu thật), đo lại. npx vite-node scripts/validate-volume.ts <thư mục DICOM> */
+/** Cấy sỏi cầu biết trước thể tích vào nhu mô gan của CT thật (nhiễu thật), đo lại. npx vite-node scripts/validate-volume.ts <HU> <thư mục DICOM> (chạy song song mỗi mức HU một tiến trình) */
 import { segmentStones } from '../src/core/stones';
 import type { Vec3, Volume } from '../src/core/types';
 import { toIndex } from '../src/core/volume';
@@ -18,9 +18,10 @@ function implant(c: Vec3, r: number, hu: number): Volume { // trộn theo thể 
   return { ...v, data: d };
 }
 const box = (c: Vec3, h = 14) => ({ min: c.map((q) => q - h) as Vec3, max: c.map((q) => q + h) as Vec3 });
+const low = spots.map((c) => segmentStones(v, box(c)).filter((s) => !s.touchesEdge && s.meanHU < 300)).filter((s) => s.length);
 const clean = spots.filter((c) => segmentStones(v, box(c)).length === 0);
-console.log('hộp không có sỏi cho kết quả rỗng:', clean.length, '/', spots.length);
-for (const hu of [400, 700, 1100]) for (const D of [3, 4, 5, 6, 8, 12]) {
+console.log('hộp không có sỏi cho kết quả rỗng:', clean.length, '/', spots.length, '| hộp có đốm nghi do nhiễu (< 300 HU, không chạm biên):', low.length);
+for (const hu of [+process.argv.at(-2)!]) for (const D of [3, 4, 5, 6, 8, 12]) {
   const T = (Math.PI / 6) * D ** 3, e: number[] = []; let found = 0, extra = 0;
   const use = clean.filter((_, i) => i % Math.ceil(clean.length / 12) === 0);
   for (const c of use) { const s = segmentStones(implant(c, D / 2, hu), box(c)); if (s.length) { found++; e.push(s[0].volume / T - 1); } if (s.length > 1) extra++; }

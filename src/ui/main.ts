@@ -30,9 +30,9 @@ const CHECKS = ['Đại tràng', 'Gan', 'Lách', 'Màng phổi'];
 
 interface State {
   vol: Volume | null; anat: Anatomy | null; anatKey: string; series: Series[]; supine: boolean; side: Side; cross: Vec3; box: Box | null; stones: Stone[] | null; labels: Labels | null;
-  marks: Partial<Record<MarkKey, Vec3>>; path: NeedlePath | null; paths: NeedlePath[]; skin: SkinPosition | null; wl: [number, number]; along: boolean;
+  marks: Partial<Record<MarkKey, Vec3>>; path: NeedlePath | null; paths: NeedlePath[]; skin: SkinPosition | null; wl: [number, number]; along: boolean; showOut: boolean;
 }
-const S: State = { vol: null, anat: null, anatKey: '', series: [], supine: true, side: 'R', cross: [0, 0, 0], box: null, stones: null, labels: null, marks: {}, path: null, paths: [], skin: null, wl: [40, 400], along: false };
+const S: State = { vol: null, anat: null, anatKey: '', series: [], supine: true, side: 'R', cross: [0, 0, 0], box: null, stones: null, labels: null, marks: {}, path: null, paths: [], skin: null, wl: [40, 400], along: false, showOut: false };
 
 const figs = [...document.querySelectorAll<HTMLElement>('#views figure')].sort((a, b) => +a.dataset.v! - +b.dataset.v!);
 const views = figs.slice(0, 3).map((f, i) => new SliceView(f.querySelector('canvas')!, (['ax', 'sa', 'co'] as Plane[])[i]));
@@ -119,7 +119,7 @@ function position() {
 function loadShift() { const d = SHIFT_DEFAULTS[S.side]; inp('shC').value = String(d.cranial); inp('shV').value = String(d.ventral); inp('shM').value = String(d.medial); }
 
 // ---------- 2. Sỏi ----------
-function boxChanged() { S.stones = null; S.labels = null; inp('findStones').disabled = !S.box; $('stones').hidden = $('stoneHint').hidden = true; msg('stoneMsg', ''); refresh(); }
+function boxChanged() { S.stones = null; S.labels = null; inp('findStones').disabled = !S.box; $('stones').hidden = $('stoneHint').hidden = $('showOut').hidden = true; msg('stoneMsg', ''); refresh(); }
 function placeBox() { const v = S.vol!, m = volumeMax(v), h: Vec3 = [45, 45, 70]; S.box = { min: S.cross.map((c, k) => Math.max(v.origin[k], c - h[k])) as Vec3, max: S.cross.map((c, k) => Math.min(m[k], c + h[k])) as Vec3 }; boxChanged(); }
 function runStones() {
   const v = S.vol!;
@@ -134,12 +134,16 @@ function runStones() {
 function stonesChanged() {
   const list = S.stones ?? [], t = summarize(list);
   $('stones').hidden = $('stoneHint').hidden = !list.length;
-  msg('stoneMsg', !S.stones ? '' : list.length ? '' : 'Không thấy cấu trúc nào đạt ngưỡng trong vùng khoanh. Kiểm tra vùng khoanh, hoặc hạ ngưỡng dò.', !!S.stones && !list.length);
-  $('stones').querySelector('tbody')!.replaceChildren(...list.map((s, i) => {
+  const auto = (s: Stone) => s.touchesEdge || s.nearGas, hidden = list.filter((s) => auto(s) && !s.included).length;
+  if (!S.stones) msg('stoneMsg', ''); else if (!list.length) msg('stoneMsg', 'Không thấy cấu trúc nào đạt ngưỡng trong vùng khoanh. Kiểm tra vùng khoanh, hoặc hạ ngưỡng dò.', true);
+  else if (t.count > 12) msg('stoneMsg', `Có tới ${t.count} viên. Vùng khoanh có thể lẫn ruột hoặc xương, hoặc phim quá nhiễu. Hãy thu hẹp vùng khoanh rồi kiểm tra từng viên trên ảnh.`, true); else msg('stoneMsg', '');
+  $('showOut').hidden = !hidden; $('showOut').textContent = S.showOut ? 'Ẩn các cấu trúc đã loại' : `Hiện ${hidden} cấu trúc đã loại`;
+  $('stones').querySelector('tbody')!.replaceChildren(...list.flatMap((s, i) => {
+    if (auto(s) && !s.included && !S.showOut) return [];
     const c = el('input', { type: 'checkbox', checked: s.included, title: 'Tính là sỏi' }) as HTMLInputElement; c.setAttribute('aria-label', `Tính ${s.id} là sỏi`);
     c.onchange = () => { s.included = c.checked; stonesChanged(); planChanged(); };
     const tr = el('tr', { className: s.included ? '' : 'out' }, el('td', {}, c), el('td', {}, chip(stoneColor(i)), s.id), el('td', {}, fmt(s.volume)), el('td', {}, fmt(s.maxDiameter, 1)), el('td', {}, fmt(s.meanHU)));
-    tr.onclick = (e) => { if (e.target !== c) setCross(s.centroid); }; return tr;
+    tr.onclick = (e) => { if (e.target !== c) setCross(s.centroid); }; if (auto(s)) tr.title = s.touchesEdge ? 'Chạm biên vùng khoanh' : 'Nằm sát khí ruột'; return [tr];
   }));
   $('stones').querySelector('tfoot')!.replaceChildren(el('tr', {}, el('td', {}), el('td', {}, `${t.count} viên`), el('td', {}, fmt(t.volume)), el('td', {}, fmt(t.largest, 1)), el('td', {})));
   refresh();
@@ -192,7 +196,8 @@ function manual(axial: number, cc: number) {
   planChanged();
 }
 const WHERE = (v: number, up: string, down: string) => `${fmt(Math.abs(v))} mm ${v >= 0 ? up : down}`;
-const steer = (p: { axial: number; cc: number }) => [`${fmt(Math.abs(p.axial))}° ${p.axial >= 0 ? 'vào trong' : 'ra ngoài'}`, `${fmt(Math.abs(p.cc))}° ${p.cc >= 0 ? 'lên đầu' : 'xuống chân'}`];
+const lean = (v: number, up: string, down: string) => (Math.abs(v) < 0.5 ? '0°' : `${fmt(Math.abs(v))}° ${v > 0 ? up : down}`);
+const steer = (p: { axial: number; cc: number }) => [lean(p.axial, 'vào trong', 'ra ngoài'), lean(p.cc, 'lên đầu', 'xuống chân')];
 const gap = (v: number) => (v > 999 ? 'không thấy trong phim' : `${fmt(v)} mm`);
 
 function facts(p: NeedlePath) {
@@ -206,13 +211,14 @@ function facts(p: NeedlePath) {
   const [a, c] = steer(p), hub = S.side === 'R' ? 'phải' : 'trái';
   out.needle.push(['Góc ngang, so với phương thẳng đứng', a], ['Góc đầu–chân', c], ['Góc giữa kim và mặt bàn', `${fmt(p.fromTable)}°`], ['Độ sâu từ da đến đài', `${fmt(p.depth)} mm`]);
   if (p.axisDeviation !== undefined) out.needle.push(['Lệch so với trục đài', `${fmt(p.axisDeviation)}°`]);
-  out.needle.push(['C-arm ngắm dọc kim, đầu thu xoay', `${fmt(Math.abs(p.axial))}° sang ${p.axial >= 0 ? hub : hub === 'phải' ? 'trái' : 'phải'}`], ['C-arm ngắm dọc kim, đầu thu nghiêng', `${fmt(Math.abs(p.cc))}° về phía ${p.cc >= 0 ? 'chân' : 'đầu'}`]);
+  out.needle.push(['C-arm ngắm dọc kim, đầu thu xoay', lean(p.axial, `sang ${hub}`, `sang ${hub === 'phải' ? 'trái' : 'phải'}`)], ['C-arm ngắm dọc kim, đầu thu nghiêng', lean(p.cc, 'về phía chân', 'về phía đầu')]);
   out.needle.push(['Cách xương gần nhất', gap(p.clearance.bone)], ['Cách phổi gần nhất', gap(p.clearance.lung)], ['Cách khí ruột gần nhất', gap(p.clearance.gas)]);
   const o = { ...PATH_DEFAULTS, ...pathOptions() };
   if (p.violations.includes('bone')) out.alerts.push({ text: `Đường kim cách xương dưới ${fmt(o.minBone)} mm.` });
   if (p.violations.includes('lung')) out.alerts.push({ text: `Đường kim cách phổi dưới ${fmt(o.minLung)} mm: nguy cơ tổn thương màng phổi.` });
   if (p.violations.includes('gas')) out.alerts.push({ text: `Đường kim cách khí ruột dưới ${fmt(o.minGas)} mm: nguy cơ tổn thương đại tràng.` });
   if (s?.rib12 && s.rib12.cranial > 0) out.alerts.push({ text: 'Điểm vào nằm cao hơn đầu xương sườn 12. Kiểm tra màng phổi trên lát dọc kim.' });
+  if (s && s.arc === null) out.alerts.push({ text: 'Da lưng nằm ngoài khung ảnh, nên không đo được khoảng cách theo mặt da.', info: true });
   if (!s?.rib12) out.alerts.push({ text: 'Chưa đặt mốc đầu xương sườn 12, nên chưa biết đường chọc trên hay dưới sườn.', info: true });
   if (!S.anat!.hasLung) out.alerts.push({ text: 'Không thấy phổi trong trường chụp: chưa kiểm tra được khoảng cách tới phổi.' });
   return out;
@@ -229,7 +235,7 @@ function planChanged() {
   $('plan').hidden = !p; $('alongRow').hidden = !p; if (!p && S.along) { S.along = false; inp('along').checked = false; planes(); }
   $('phiRow').hidden = !S.along;
   $('paths').replaceChildren(...S.paths.map((q, i) => {
-    const [a, c] = steer(q), b = el('button', { className: 'path' + (p === q ? ' on' : '') }, `Đường ${i + 1}: ${a}, ${c}`, el('small', {}, `Sâu ${fmt(q.depth)} mm. Cách xương ${gap(q.clearance.bone)}${q.clearance.lung < 1000 ? `, phổi ${gap(q.clearance.lung)}` : ''}${q.axisDeviation !== undefined ? `. Lệch trục đài ${fmt(q.axisDeviation)}°` : ''}`));
+    const [a, c] = steer(q), b = el('button', { className: 'path' + (p === q ? ' on' : '') }, `Đường ${i + 1}: ${a}, ${c}`, el('small', {}, `Sâu ${fmt(q.depth)} mm. Cách xương ${gap(q.clearance.bone)}${q.clearance.lung < 1000 ? `, phổi ${gap(q.clearance.lung)}` : ''}${q.clearance.gas < 1000 ? `, khí ruột ${gap(q.clearance.gas)}` : ''}${q.axisDeviation !== undefined ? `. Lệch trục đài ${fmt(q.axisDeviation)}°` : ''}`));
     b.onclick = () => { S.path = q; planChanged(); }; return b;
   }));
   if (p) {
@@ -267,6 +273,7 @@ async function exportPdf() {
       return buildReport({
         meta: v.meta, anonymous: inp('anon').checked, supine: S.supine, side: p || S.marks.target ? sideName() : null, spacing: v.spacing, note: $<HTMLTextAreaElement>('note').value.trim(),
         stones: S.stones && S.stones.filter((x) => x.included).map((x) => [x.id, fmt(x.volume), fmt(x.maxDiameter, 1), fmt(x.meanHU), fmt(x.threshold)]), total: S.stones && (() => { const t = summarize(S.stones!); return [`${t.count} viên`, fmt(t.volume), fmt(t.largest, 1)]; })(),
+        excluded: (() => { const o = (S.stones ?? []).filter((x) => !x.included), e = o.filter((x) => x.touchesEdge).length, g = o.filter((x) => !x.touchesEdge && x.nearGas).length, m = o.length - e - g; return o.length ? `Không tính ${o.length} cấu trúc: ${[e && `${e} chạm biên vùng khoanh`, g && `${g} nằm sát khí ruột`, m && `${m} do người dùng bỏ chọn`].filter(Boolean).join(', ')}.` : undefined; })(),
         plan: f && { skin: f.skin, needle: f.needle, alerts: f.alerts.map((x) => x.text), checks: CHECKS.map((c, i) => [c, inp(`chk${i}`).checked]) }, shift: s && { ...s, values: shiftNow() }, images,
       });
     });
@@ -295,6 +302,7 @@ async function demo() {
   $<HTMLSelectElement>('pos').onchange = (e) => { S.supine = (e.target as HTMLSelectElement).value === 'S'; position(); };
   $('setBox').onclick = placeBox;
   $('findStones').onclick = async () => { await busy('Đang tìm sỏi', runStones); if (S.path) planChanged(); else sync3D(); };
+  $('showOut').onclick = () => { S.showOut = !S.showOut; stonesChanged(); };
   $('suggest').onclick = runSuggest;
   for (const k of ['Ax', 'Cc']) inp('r' + k).oninput = () => manual(+inp('rAx').value, +inp('rCc').value);
   $('entryHere').onclick = () => { const g = needleGeometry(S.cross, S.marks.target!, S.side); if (g.depth < 15) return msg('pathMsg', 'Con trỏ đang ở sát đài đích. Hãy đưa con trỏ ra mặt da.', true); manual(g.axial, g.cc); };

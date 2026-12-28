@@ -46,7 +46,8 @@
       </details>
       <p id="stoneMsg" class="msg" role="status"></p>
       <table id="stones" hidden><thead><tr><th></th><th>Viên</th><th>Thể tích<br>mm³</th><th>Đường kính<br>lớn nhất, mm</th><th>HU<br>trung bình</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
-      <p class="hint" id="stoneHint" hidden>Bỏ dấu chọn các cấu trúc không phải sỏi (ống thông JJ, vôi hóa mạch, xương). Viên ký hiệu X chạm biên vùng khoanh, thường là xương, nên mặc định không tính.</p>
+      <button class="link" id="showOut" hidden></button>
+      <p class="hint" id="stoneHint" hidden>Bấm vào từng dòng để xem trên ảnh. Bỏ dấu chọn cấu trúc không phải sỏi (ống thông JJ, vôi hóa mạch). Phần mềm tự loại cấu trúc chạm biên vùng khoanh (thường là xương) và nằm sát khí ruột, ký hiệu X.</p>
     </section>
 
     <section id="s3" class="off">
@@ -79,6 +80,7 @@
         <dl id="skin"></dl>
         <h3>Hướng kim</h3>
         <dl id="needle"></dl>
+        <p class="hint" id="roll">Góc tính theo cơ thể, với bàn nằm ngang và thân không xoay. Nếu thân bệnh nhân xoay bao nhiêu độ so với lúc chụp CT thì góc ngang so với phương thẳng đứng lệch gần bấy nhiêu độ.</p>
         <ul class="notes" id="alerts"></ul>
         <div id="shiftBox">
           <h3>Nếu thận dịch chuyển khi nằm sấp</h3>

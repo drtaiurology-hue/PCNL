@@ -6,7 +6,9 @@ export interface Stone {
   id: string; voxels: Uint32Array; volume: number; maxDiameter: number; ends: [Vec3, Vec3];
   meanHU: number; refHU: number; threshold: number; centroid: Vec3; mesh: Mesh;
   /** Chạm biên vùng khoanh: thường là xương hoặc sỏi bị cắt mất. */
-  touchesEdge: boolean; included: boolean;
+  touchesEdge: boolean;
+  /** Sát khí ruột (≤ 5 mm): thường là chất trong lòng đại tràng. */
+  nearGas: boolean; included: boolean;
 }
 export interface StoneOptions {
   /** Ngưỡng dò ban đầu (HU). */ seedHU: number; /** Đậm độ vùng lõi tối thiểu (HU). */ minPeak: number;
@@ -110,6 +112,8 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
       if (edge) break; // chạm biên: báo một cấu trúc, không tách nhỏ
     }
   }
+  const gas: [number, number, number][] = [], G = vol.spacing.map((q) => Math.ceil(5 / q));
+  for (let c = -G[2]; c <= G[2]; c++) for (let b = -G[1]; b <= G[1]; b += 2) for (let a = -G[0]; a <= G[0]; a += 2) if (Math.hypot(a * vol.spacing[0], b * vol.spacing[1], c * vol.spacing[2]) <= 5) gas.push([a, b, c]);
   const stones: Stone[] = [];
   parts.forEach((p, k) => {
     const volume = p.vox.length * vox;
@@ -122,16 +126,17 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
       f[at(i)] = Math.max(0, (hu[i] - p.thr) / p.thr) + 1e-3;
       each(i, near, (j) => { if (own[j] !== k + 1) f[at(j)] = Math.min(-1e-3, (hu[j] - p.thr) / p.thr); });
     }
+    const skip = Math.ceil(p.vox.length / 1500), nearGas = p.vox.some((i, q) => q % skip === 0 && each(i, gas, (j) => sm[j] < -500));
     const world = (v: number[]) => toWorld(vol, v.map((q, t) => q + lo[t]) as Vec3);
     const mesh = marchingCubes(f, w, vol.spacing, world(g), 0), dia = maxDiameter(mesh);
     stones.push({
       id: '', volume, meanHU: sum / p.vox.length, refHU: p.ref, threshold: p.thr, centroid: world(c.map((v) => v / p.vox.length)),
       voxels: Uint32Array.from(p.vox, (i) => lo[0] + (i % sy) + nx * (lo[1] + (((i / sy) | 0) % m[1]) + ny * (lo[2] + ((i / sz) | 0)))),
-      maxDiameter: dia.length, ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, included: !p.edge,
+      maxDiameter: dia.length, ends: [dia.a, dia.b], mesh, touchesEdge: p.edge, nearGas, included: !p.edge && !nearGas,
     });
   });
-  stones.sort((a, b) => Number(a.touchesEdge) - Number(b.touchesEdge) || b.volume - a.volume);
-  let ok = 0, no2 = 0; for (const s of stones) s.id = s.touchesEdge ? `X${++no2}` : `S${++ok}`;
+  stones.sort((a, b) => Number(b.included) - Number(a.included) || b.volume - a.volume);
+  let ok = 0, no2 = 0; for (const s of stones) s.id = s.included ? `S${++ok}` : `X${++no2}`;
   return stones;
 }
 

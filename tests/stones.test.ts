@@ -43,6 +43,10 @@ describe('tách và đo sỏi', () => {
     for (let i = nx * ny; i < n - nx * ny - nx - 1; i++) v.data[i] += 115 * 0.5 * (w[i] + w[i + 1] + w[i + nx] + w[i + nx + 1]); // SD ~57 HU
     const f = segmentStones(v, box); expect(f.length).toBe(1); expect(Math.abs(f[0].volume / 113.1 - 1)).toBeLessThan(0.15);
   });
+  it('chất đậm trong lòng đại tràng có hơi bị loại mặc định, sỏi thật thì không', () => {
+    const v = makePhantom({ bare: true, stones: [ball([-12, 0, 0], 4, 900), ball([15, 5, 0], 9, -990), ball([15, 13, 0], 3, 800)] }), s = segmentStones(v, box);
+    expect(s.map((x) => [x.id, x.nearGas, x.included])).toEqual([['S1', false, true], ['X1', true, false]]);
+  });
   it('không có sỏi thì trả rỗng, kể cả khi nhiễu cao', () => expect(scan([], [0.7, 0.7, 1], 35)).toEqual([]));
   it('sỏi san hô nhiều nhánh vẫn là một viên', () => {
     const s = scan([ball([0, 0, 0], 7, 1100), { c: [9, 0, 6], r: [8, 3, 3], hu: 1000 }, { c: [-3, 9, -3], r: [3, 8, 3], hu: 900 }]);
