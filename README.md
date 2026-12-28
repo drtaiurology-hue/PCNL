@@ -15,7 +15,7 @@ npm run build    # tạo dist/index.html, một file, mở được không cần
 
 - Góc ngang: hình chiếu kim trên mặt phẳng ngang so với phương thẳng đứng. "Vào trong" là mũi kim hướng về cột sống.
 - Góc đầu–chân: giữa kim và mặt phẳng ngang của cơ thể. "Lên đầu" là mũi kim hướng lên đầu.
-- Góc tính với bàn nằm ngang và thân không xoay so với lúc chụp CT.
+- Góc tính với bàn nằm ngang và tư thế thân giống lúc chụp CT.
 
 ## Tài liệu
 

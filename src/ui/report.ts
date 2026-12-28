@@ -61,7 +61,7 @@ export function buildReport(r: ReportData): Blob {
   if (r.note) { head('Ghi chú'); para(r.note); }
   need(30); y += 6; font(9.5); d.text('Phẫu thuật viên (ký, ghi rõ họ tên)', L, y); d.text('Ngày', 130, y); y += 18; d.setDrawColor(72, 96, 92); d.line(L, y, 100, y); d.line(130, y, R, y); y += 6;
   head('Phương pháp và tài liệu');
-  para('Biên sỏi đặt ở 50 % đậm độ của từng viên [1]. Góc ngang là góc của hình chiếu kim trên mặt phẳng ngang so với phương thẳng đứng. Góc đầu–chân là góc giữa kim và mặt phẳng ngang của cơ thể. Góc tính với bàn nằm ngang và thân không xoay so với lúc chụp CT; thân xoay bao nhiêu độ thì góc ngang lệch gần bấy nhiêu độ. Công cụ hỗ trợ lập kế hoạch, chưa được thẩm định lâm sàng.', 8.5); y += 1.5;
+  para('Biên sỏi đặt ở 50 % đậm độ của từng viên [1]. Góc ngang là góc của hình chiếu kim trên mặt phẳng ngang so với phương thẳng đứng. Góc đầu–chân là góc giữa kim và mặt phẳng ngang của cơ thể. Góc tính với bàn nằm ngang và tư thế thân giống lúc chụp CT; thân xoay thì góc ngang lệch theo, vùng thắt lưng gập hoặc ưỡn khác đi thì góc đầu–chân lệch theo. Công cụ hỗ trợ lập kế hoạch, chưa được thẩm định lâm sàng.', 8.5); y += 1.5;
   for (const t of ['[1] Demehri S, et al. Radiology 2011;258(3):915–922. doi:10.1148/radiol.10100333', '[2] Deshmukh A, et al. J Endourol 2022;36(1):124–131. doi:10.1089/end.2021.0217', '[3] Sampaio FJ, et al. J Urol 1992;148(6):1769–1773. doi:10.1016/s0022-5347(17)37024-6 (chọc qua đáy đài)']) para(t, 8);
   const pages = d.getNumberOfPages(), t = new Date().toLocaleString('vi-VN');
   for (let i = 1; i <= pages; i++) { d.setPage(i); font(8, 'normal', [72, 96, 92]); d.text(`${m.synthetic ? 'Ca mẫu mô phỏng. ' : ''}Tạo lúc ${t}`, L, 290); d.text(`Trang ${i}/${pages}`, R, 290, { align: 'right' }); }

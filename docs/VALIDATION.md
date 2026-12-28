@@ -46,7 +46,8 @@ Một trường hợp duy nhất (N = 1, thận trái), khớp ảnh tự độn
 | Độ sâu | 103 mm | 121 mm |
 
 - Cực dưới thận dịch 17 mm ra trước, 4 mm lên đầu và 6 mm vào trong so với cột sống. Mặc định cho thận trái trong phần mềm là 7,5 mm ra trước.
-- Góc ngang đổi gần hết do thân xoay khoảng 13° giữa hai lần chụp. Phần mềm không biết độ xoay này.
+- Cả hai góc đổi gần như hoàn toàn do tư thế thân: chỉ tính chuyển động của cột sống đã ra 16° và 11°. Phần mềm không biết thay đổi tư thế này.
+- Độ sâu tăng 18 mm là do thận dịch ra trước.
 - Điểm vào da được giả định dịch cùng cột sống. Độ dịch của da chưa được đo.
 
 ## Chưa kiểm tra
