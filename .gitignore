@@ -1,0 +1,4 @@
+node_modules
+dist
+*.dcm
+.DS_Store
