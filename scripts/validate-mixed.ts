@@ -1,0 +1,14 @@
+import { segmentStones } from '../src/core/stones';
+/** Sai số thể tích trên sỏi mô phỏng có đậm độ không đều. npx vite-node scripts/validate-mixed.ts */
+// Sỏi 20×11×11 mm gồm phần lõi đặc và phần nhạt; mờ theo hàm trải điểm 0,55–0,8 mm; nhiễu 35 HU
+let s = 7; const u = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, g = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(6.2832 * u());
+const N = [90, 80, 60], sp = [0.7, 0.7, 0.8], n = N[0] * N[1] * N[2];
+const blur = (a: Float32Array, sg: number) => { const st = [1, N[0], N[0] * N[1]]; for (let k = 0; k < 3; k++) { const R = 4, w = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-(((i - R) * sp[k]) ** 2) / (2 * sg * sg))), W = w.reduce((x, y) => x + y), b = a.slice(); for (let i = 0; i < n; i++) { const q = [i % N[0], ((i / N[0]) | 0) % N[1], (i / st[2]) | 0][k]; let t = 0; for (let e = -R; e <= R; e++) { const j = Math.max(0, Math.min(N[k] - 1, q + e)); t += w[e + R] * b[i + (j - q) * st[k]]; } a[i] = t / W; } } return a; };
+const run = (name: string, f: (x: number, y: number, z: number) => number) => { for (const sg of [0.55, 0.8]) {
+  const a = new Float32Array(n), F = 3; let truth = 0; for (let i = 0; i < n; i++) { const x = i % N[0], y = ((i / N[0]) | 0) % N[1], z = (i / (N[0] * N[1])) | 0; let t = 0; for (let p = 0; p < F; p++) for (let q = 0; q < F; q++) for (let r = 0; r < F; r++) { const h = f((x + (p + .5) / F - 45.5) * .7, (y + (q + .5) / F - 40.5) * .7, (z + (r + .5) / F - 30.5) * .8); t += h || 35; if (h) truth += .392 / F ** 3; } a[i] = t / F ** 3; }
+  blur(a, sg); const nz = blur(Float32Array.from({ length: n }, () => g() * 75), 0.5); const data = Int16Array.from(a, (v, i) => Math.round(v + nz[i])); const r = segmentStones({ data, dims: N as any, spacing: sp as any, origin: [0, 0, 0], warnings: [], meta: {} as any }, { min: [3, 3, 3], max: [59, 52, 44] }).filter((x) => x.included);
+  console.log(name, 'PSF', sg, 'thật', truth.toFixed(0), 'đo', r.map((x) => x.volume.toFixed(0)).join('+'), `${(100 * (r.reduce((q, x) => q + x.volume, 0) / truth - 1)).toFixed(0)} %`); } };
+const E = (x: number, y: number, z: number) => (x / 10) ** 2 + (y / 5.5) ** 2 + (z / 5.5) ** 2 <= 1;
+run('đều 1400', (x, y, z) => (E(x, y, z) ? 1400 : 0)); run('nửa 1400 nửa 600', (x, y, z) => (E(x, y, z) ? (x > 0 ? 1400 : 600) : 0)); run('nửa 1400 nửa 400', (x, y, z) => (E(x, y, z) ? (x > 0 ? 1400 : 400) : 0));
+run('lõi 1400 vỏ 500 dày 2 mm', (x, y, z) => (E(x, y, z) ? ((x / 8) ** 2 + (y / 3.5) ** 2 + (z / 3.5) ** 2 <= 1 ? 1400 : 500) : 0)); run('lõi 1400 vỏ 500 dày 1 mm', (x, y, z) => (E(x, y, z) ? ((x / 9) ** 2 + (y / 4.5) ** 2 + (z / 4.5) ** 2 <= 1 ? 1400 : 500) : 0));
+run('lõi 500 vỏ 1400 dày 2 mm', (x, y, z) => (E(x, y, z) ? ((x / 8) ** 2 + (y / 3.5) ** 2 + (z / 3.5) ** 2 <= 1 ? 500 : 1400) : 0));

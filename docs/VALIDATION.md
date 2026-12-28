@@ -1,67 +1,116 @@
 # Kiểm định kỹ thuật
 
-Đây là kiểm định kỹ thuật, **chưa phải thẩm định lâm sàng**. Không có bệnh nhân sỏi thận thật nào trong các phép thử dưới đây.
+Đây là kiểm định kỹ thuật bằng máy, **chưa phải thẩm định lâm sàng**. Chưa có bác sĩ chẩn đoán hình ảnh hay phẫu thuật viên nào đọc lại kết quả, và chưa đường kim nào được đối chiếu với đường chọc thật.
 
 ## Dữ liệu
 
-- Mô hình số ổ bụng do phần mềm tự dựng (`src/core/phantom.ts`).
-- Một cặp CT nằm ngửa và nằm sấp của cùng một người, bộ công khai CT COLONOGRAPHY (TCIA, tải qua NCI Imaging Data Commons), 0,605 × 0,605 × 1 mm. Người này không có sỏi thận, nên sỏi được cấy số vào ảnh thật.
+| Dữ liệu | Dùng để |
+|---|---|
+| CT COLONOGRAPHY (TCIA, CC BY 3.0, doi:10.7937/K9/TCIA.2015.NWTESAY1): 100 người, mỗi người một phim ngửa và một phim sấp, không tiêm thuốc, lát 0,8–1,0 mm. Thêm 25 người để thử độc lập | Tìm sỏi, độ nhạy, thể tích, dịch chuyển từ ngửa sang sấp |
+| 49 phim có nhãn cơ quan của TotalSegmentator (CC BY 4.0, bản đóng gói lại `YongchengYAO/TotalSegmentator-CT-Lite`) | Độ chính xác nhận diện cơ quan |
+| Mô hình số ổ bụng và sỏi mô phỏng tự dựng | Công thức hình học, sỏi đậm độ không đều |
 
-## Thể tích sỏi
+- Người trong bộ CT COLONOGRAPHY đi tầm soát ung thư đại tràng: ruột bơm khí, có thuốc cản quang uống, không được chọn vì sỏi thận.
+- 49 phim của TotalSegmentator có thể trùng dữ liệu huấn luyện của chính mô hình, nên số liệu nhận diện cơ quan có thể đẹp hơn thực tế.
 
-Sỏi cầu cấy vào nhu mô gan của CT thật, nhiễu trung vị 44 HU, 12 vị trí cho mỗi cỡ. Cả 216 viên đều được tìm thấy, không viên nào bị tách đôi. Sai số thể tích, trung bình ± độ lệch chuẩn:
+## 1. Sỏi thật trên 100 người
+
+199 phim (1 phim sấp thiếu lát nên bị từ chối đúng). Người viết phần mềm xem lại từng cấu trúc trên ảnh, không có bác sĩ chẩn đoán hình ảnh đọc độc lập.
+
+- Phần mềm đếm 38 cấu trúc. 35 cấu trúc là sỏi của 12 người; 3 cấu trúc nhầm: vôi hóa động mạch thận (1 người, cả hai phim) và một hạt thuốc cản quang trong ruột.
+- 18 viên khác nhau, 17 viên được thấy ở cả hai phim. Viên còn lại 11 mm³ chỉ thấy ở phim ngửa.
+- Bản trước đếm nhầm thêm 9 cấu trúc: sụn sườn vôi hóa, thuốc cản quang trong ruột. Quy tắc mới: cấu trúc nhô ra khỏi thận ở phía ngoài, trước hoặc sau thì để nghi ngờ, không tính. Sỏi trong đài luôn được nhu mô bọc, chỉ sỏi bể thận nhô ra và nhô về phía rốn thận.
+- Cùng viên sỏi ở hai phim: viên 20 mm đo được 834 và 706 mm³ (lệch 17 %); viên 9 mm đo được 79 và 67 mm³. Các viên nhỏ hơn 20 mm³ lệch nhau 0–5 mm³.
+
+@@HOLD@@
+
+## 2. Độ nhạy và sai số thể tích
+
+999 viên sỏi cầu cấy vào vùng thận trên phim ngửa của 100 người, làm mờ như máy CT, giữ nguyên nhiễu của phim. Tỉ lệ tự tìm thấy, và sai số thể tích trung bình ± độ lệch chuẩn:
 
 | Đường kính | 400 HU | 700 HU | 1100 HU |
 |---|---|---|---|
-| 3 mm | +32 ± 14 % | +7 ± 7 % | −1 ± 5 % |
-| 4 mm | +4 ± 9 % | −9 ± 4 % | −13 ± 2 % |
-| 5 mm | +2 ± 5 % | −6 ± 3 % | −8 ± 2 % |
-| 6 mm | +2 ± 4 % | −5 ± 2 % | −7 ± 1 % |
-| 8 mm | +4 ± 2 % | −1 ± 1 % | −2 ± 1 % |
-| 12 mm | +4 ± 1 % | +1 ± 0 % | −1 ± 0 % |
+| 3 mm | 38/67; +2 ± 16 % | 63/66; −2 ± 13 % | 67/67; −9 ± 8 % |
+| 4 mm | 64/66; −10 ± 14 % | 67/68; −13 ± 8 % | 66/66; −15 ± 5 % |
+| 5 mm | 65/66; −8 ± 10 % | 63/66; −11 ± 5 % | 64/68; −12 ± 3 % |
+| 6 mm | 31/34; −4 ± 8 % | 33/33; −7 ± 3 % | 32/33; −8 ± 2 % |
+| 8 mm | 66/67; −3 ± 5 % | 65/67; −5 ± 3 % | 65/65; −4 ± 2 % |
+| 12 mm | 33/33; −3 ± 3 % | 32/34; −2 ± 2 % | 31/33; −2 ± 1 % |
 
-12 vị trí được chọn trong các hộp vốn không báo sỏi giả, nên bảng này không đo tỷ lệ dương tính giả.
+- Từ 4 mm trở lên: thấy 777/799 viên (97 %). 13 viên nữa hiện ở mục cần xem lại vì sát ruột hoặc nhô ra mép ngoài thận. Sát ruột trong vòng 3 mm thì chỉ đếm được 3/11.
+- Trong 9 viên ≥ 4 mm không hiện ra ở đâu, 5 viên thuộc một người mà mô hình nhận nhầm đoạn ruột chứa thuốc cản quang thành thận. Phần mềm nay cảnh báo khi vùng thận có đậm độ trung vị trên 60 HU. Trên 100 phim ngửa không tiêm thuốc, trung vị là 14–42 HU, trừ đúng ca này (560 HU).
+- **Sỏi lõi đặc, vỏ nhạt bị đo thiếu.** Trên sỏi mô phỏng 20 × 11 mm, lõi 1400 HU và vỏ 500 HU: vỏ dày 2 mm thiếu 11–24 %, vỏ dày 1 mm thiếu 30 %. Sỏi đều, hoặc nửa đặc nửa nhạt (600 HU), chỉ sai 2–3 %. Nguyên nhân là ngưỡng 50 % tính theo đậm độ lõi. Đã thử một cách bù nhưng không phân biệt được vỏ mỏng với độ mờ của máy CT, nên không dùng.
 
-Ba viên cấy vào thận trái, khoanh sát thận: 1.378 so với 1.407 mm³ (−2 %), 165 so với 181 mm³ (−8,5 %), 52 so với 66 mm³ (−21 %, viên 5 mm, 500 HU).
+Phép thử trong nhu mô gan của một CT khác (12 vị trí mỗi cỡ, 700 HU): 3 mm +7 %, 4 mm −9 %, 5 mm −6 %, 6 mm −5 %, 8 mm −1 %, 12 mm +1 %.
 
-## Dương tính giả
+## 3. Nhận diện cơ quan
 
-- 174 hộp nhu mô không có sỏi: 137 hộp cho kết quả rỗng. Trong 37 hộp còn lại, 7 hộp có đốm dưới 300 HU không chạm biên, nghi do nhiễu. 30 hộp kia chưa được xem từng hộp để biết nguyên nhân.
-- Khoanh rộng quanh thận trái đã cấy 3 viên: phần mềm đếm **7 viên**, tổng 1.660 mm³ so với 1.653 mm³ thật. 4 cấu trúc dư (6–41 mm³) không phải sỏi. Vì vậy phải duyệt từng dòng trong bảng.
-- Trước khi có quy tắc loại cấu trúc sát khí ruột, cùng vùng khoanh đó báo 38 viên, do thuốc cản quang trong đại tràng. Quy tắc này được đặt ra trên chính ca đó, chưa thử trên ca khác. Nó có thể loại nhầm sỏi thật nằm cách khí không quá 5 mm.
+So với nhãn vẽ sẵn trên 49 phim, lưới 3 mm:
 
-## Đường kim
+| Cơ quan | Dice trung bình | Trung vị | Thấp nhất |
+|---|---|---|---|
+| Thận phải | 0,907 | 0,943 | 0,346 |
+| Thận trái | 0,916 | 0,939 | 0,573 |
+| Gan | 0,966 | 0,970 | 0,900 |
+| Lách | 0,949 | 0,952 | 0,855 |
+| Đại tràng | 0,873 | 0,879 | 0,748 |
+| Ruột non | 0,851 | 0,868 | 0,556 |
+| Phổi phải / trái | 0,951 / 0,950 | 0,967 / 0,963 | 0,751 / 0,573 |
+| Xương sườn 12 phải / trái | 0,763 / 0,766 | 0,771 / 0,771 | 0,635 / 0,558 |
+| Cột sống thắt lưng | 0,904 | 0,906 | 0,877 |
+| Túi mật | 0,757 | 0,863 | 0,000 |
 
-- Mô hình số: độ sâu sai dưới 1 mm, đường giữa sai dưới 2 mm. Đường chọc qua xương sườn 12 và qua phổi bị loại đúng.
-- CT thật: phần mềm đề xuất được đường vào. Chưa có phẫu thuật viên nào đánh giá các đường này.
+- Đầu xương sườn 12: sai trung vị 2,7 mm, 90 % dưới 8,6 mm; 8/97 mốc sai quá 10 mm, nặng nhất 67 mm.
+- Đỉnh mào chậu: sai trung vị 1,3 mm, 90 % dưới 2,9 mm.
+- **Thận bị nhận thiếu hoặc nhầm** (Dice dưới 0,8) ở 7/98 thận: nang lớn, tụ máu hoặc dịch quanh thận, u hoặc khối choán chỗ đẩy lệch thận. Phần mềm nhắc khi thận dưới 70 ml, nhưng không phát hiện được hết. Luôn xem vùng tô màu.
 
-## Từ nằm ngửa sang nằm sấp
+## 4. Lập kế hoạch trên phim ngửa, mổ nằm sấp
 
-Một trường hợp duy nhất (N = 1, thận trái), khớp ảnh tự động riêng cho cột sống (tương quan 0,93) và cho thận (0,81), kiểm tra bằng mắt:
+98 người, 165 thận có đủ hai phim. Trên phim ngửa, phần mềm chọn đường kim vào cực dưới thận. Thận và cột sống được ghép tự động sang phim sấp để biết đài đó thật sự nằm ở đâu, giữ nguyên điểm vào da so với cột sống.
 
-| | Dự tính từ CT nằm ngửa | Trên CT nằm sấp |
+| Cách lập kế hoạch từ phim ngửa | Đường kim cách đài, trung vị (90 % dưới) | Trong 10 mm |
 |---|---|---|
-| Góc ngang | 28° | 16° |
-| Góc đầu–chân | 0° | 11° |
-| Độ sâu | 103 mm | 121 mm |
+| Giữ nguyên góc trên phim ngửa | 28 mm (54) | 11 % |
+| Chỉnh theo tư thế thân | 23 mm (45) | 15 % |
+| Cộng mức dịch thận của Deshmukh 2022 | 24 mm (48) | 12 % |
+| Cộng mức dịch trung bình tự đo (bỏ chính người đang thử) | 22 mm (44) | 13 % |
+| Tư thế thân và mức dịch trung bình tự đo | 17 mm (33) | 18 % |
+| Tư thế thân và mức dịch thật của từng người | 11 mm (23) | 47 % |
 
-- Cực dưới thận dịch 17 mm ra trước, 4 mm lên đầu và 6 mm vào trong so với cột sống. Mặc định cho thận trái trong phần mềm là 7,5 mm ra trước.
-- Cả hai góc đổi gần như hoàn toàn do tư thế thân: chỉ tính chuyển động của cột sống đã ra 16° và 11°. Phần mềm không biết thay đổi tư thế này.
-- Độ sâu tăng 18 mm là do thận dịch ra trước.
-- Điểm vào da được giả định dịch cùng cột sống. Độ dịch của da chưa được đo.
+- Dịch chuyển thận so với cột sống, trung bình ± độ lệch chuẩn (mm). Phải: lên đầu 24 ± 13, ra trước 0 ± 12, vào trong 8 ± 8. Trái: lên đầu −1 ± 15, ra trước 14 ± 11, vào trong 8 ± 5. Hướng giống Deshmukh 2022 (phải lên đầu 16,8 mm, trái ra trước 7,5 mm), mức lớn hơn.
+- Góc ngang sai trung vị 8°, góc đầu–chân 10°. Độ sâu thật lớn hơn dự tính trung bình 11 mm.
+- 9 thận khác không có đường vào đạt giới hạn, 13 thận có điểm da nằm ngoài phim.
+- Sai số ghép hình trung vị: thận 2,0 mm, cột sống 1,6 mm. Đỉnh mào chậu, không dùng khi ghép, lệch −9 đến +8 mm (p5–p95), nên không có ca nào ghép nhầm sang đốt sống khác.
+
+**Kết luận: không được dùng thẳng góc tính từ phim ngửa để chọc.** Mức dịch trung bình cũng không cứu được vì khác biệt giữa người với người quá lớn. Nên chụp CT nằm sấp để lập kế hoạch, và luôn xác định lại bằng C-arm hoặc siêu âm.
+
+Giới hạn của phép so này: ruột bơm khí, nín thở khi tỉnh, không gối kê bụng, đài đích là cực dưới chứ không phải đài có sỏi.
+
+## 5. Tư thế ghi trong phim
+
+2/199 phim (2/100 người) ghi sai tư thế: một phim sấp ghi là ngửa, một phim ngửa ghi là sấp. Phần mềm nhận ra cả hai nhờ vị trí cột sống. Nếu tin theo phim thì điểm vào sẽ bị lật.
+
+## 6. Giao diện
+
+Chạy tự động trên Chromium, màn hình máy tính và khổ điện thoại 390 px: ca mẫu, phim thật có sỏi cấy, phim nằm sấp nén zip, file rác, trình duyệt chặn Web Worker, trình duyệt chặn WebAssembly. Bản một file không gửi yêu cầu mạng nào. Lưu rồi mở lại kế hoạch cho kết quả giống hệt. Chưa thử trên điện thoại thật, Safari hay Firefox.
 
 ## Chưa kiểm tra
 
-- CT của bệnh nhân sỏi thận thật, sỏi san hô, ống thông JJ, thì bài tiết.
-- So với phần mềm đo thể tích khác hoặc với người đo.
-- Góc và điểm vào so với đường chọc thật dưới C-arm hoặc siêu âm.
+- Sỏi san hô, ống thông JJ, dẫn lưu thận, thận ghép, thận móng ngựa, thận ứ nước nặng.
+- So thể tích với phần mềm khác, với người đo, hoặc với sỏi cân đo thật.
+- Góc và điểm vào so với đường chọc thật.
 
 ## Chạy lại
 
 ```
 npm test
+npx vite-node scripts/validate-mixed.ts
 npx vite-node scripts/validate-volume.ts 700 <thư mục DICOM>
-npx vite-node scripts/validate.ts <thư mục DICOM đã cấy sỏi> <truth.json>
+npx vite-node scripts/validate-organs.ts <thư mục TotalSegmentator> <danh sách ca> <ra.json>
+npx vite-node scripts/scan-ctc.ts <mã> <thư mục ra> <phim ngửa> [phim sấp]
+npx vite-node scripts/restone.ts 0/1 <thư mục ra> <ra.json>
+npx vite-node scripts/implant-ctc.ts 0/1 <thư mục ra> <ra.json>
+npx vite-node scripts/pairs.ts 0/1 <thư mục ra> <ghép hình.json> <ra.json>
 ```
 
-Hai script CT thật dùng tọa độ của riêng cặp phim nói trên.
+`pairs.ts` cần file ghép hình do `scripts/regpairs.py` tạo.

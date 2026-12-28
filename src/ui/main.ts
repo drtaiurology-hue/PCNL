@@ -282,10 +282,11 @@ function anatomyForPath() { // sỏi và thuốc cản quang ở đài đích kh
 function scan(pick: boolean) {
   const r = suggestPaths(S.vol!, anatomyForPath(), S.marks.target!, S.side, pathOptions());
   S.paths = r.paths; S.map = r.map; if (pick) S.path = r.paths[0] ?? null; skinPatch();
-  if (r.paths.length) msg('pathMsg', '');
+  const w = r.wider, hint = w ? ` Ngoài giới hạn góc đang đặt có hướng rộng chỗ hơn: ${leans(w).join(', ')}, dung sai ±${fmt(w.tolerance!)}°. Bấm vào ô đó trên bản đồ góc nếu muốn xem.${w.axial < num('axMin', 15) ? ' Hướng gần thẳng đứng thường xuyên qua khối cơ cạnh cột sống.' : ''}` : '';
+  if (r.paths.length) msg('pathMsg', hint.trim());
   else {
     const NAME: Record<Reason, string> = { bone: 'vướng xương', lung: 'quá gần phổi', gas: 'quá gần ruột', liver: 'qua gan', spleen: 'qua lách', other: 'quá gần tạng hoặc mạch máu khác', outside: 'da nằm ngoài trường chụp', depth: `sâu quá ${PATH_DEFAULTS.maxDepth} mm` };
-    msg('pathMsg', `Không có đường nào đạt giới hạn an toàn trong ${r.tested} hướng đã thử: ${(Object.keys(NAME) as Reason[]).filter((k) => r.rejected[k]).sort((x, y) => r.rejected[y] - r.rejected[x]).map((k) => `${r.rejected[k]} hướng ${NAME[k]}`).join(', ')}. Hãy chọn đài khác hoặc xem lại giới hạn.`, true);
+    msg('pathMsg', `Không có đường nào đạt giới hạn an toàn trong ${r.tested} hướng đã thử: ${(Object.keys(NAME) as Reason[]).filter((k) => r.rejected[k]).sort((x, y) => r.rejected[y] - r.rejected[x]).map((k) => `${r.rejected[k]} hướng ${NAME[k]}`).join(', ')}. Hãy chọn đài khác hoặc xem lại giới hạn.${hint}`, true);
   }
 }
 /** Tính lại đường kim và bản đồ góc khi sỏi, cơ quan hoặc giới hạn thay đổi, giữ nguyên hướng kim đang chọn. */

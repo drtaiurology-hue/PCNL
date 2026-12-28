@@ -68,6 +68,11 @@ describe('giải phẫu và đường đâm trên mô hình', () => {
     expect(evaluatePath(vol, a, [-70, 30, 100], 30, 0, 'R')!.violations).toContain('lung');
     expect(suggestPaths(vol, a, [-62, 32, 40], 'R').rejected.bone).toBeGreaterThan(0);
   });
+  it('nhắc khi hướng rộng chỗ hơn nằm ngoài giới hạn góc, và chỉ khi đó', () => {
+    const all = suggestPaths(vol, a, DEMO_TARGET, 'R', { axisPoint: DEMO_AXIS, axialMin: -10, axialMax: 95, ccMax: 50 }); expect(all.wider).toBeNull();
+    const best = all.map.cells.reduce((p, c) => (c.ok && c.tolerance > p.tolerance ? c : p)), far = best.path!.axial > 40 ? { axialMin: 0, axialMax: 10 } : { axialMin: 85, axialMax: 95 };
+    const r = suggestPaths(vol, a, DEMO_TARGET, 'R', { axisPoint: DEMO_AXIS, ...far }); expect(r.wider!.tolerance!).toBeCloseTo(best.tolerance, 6); expect(r.wider!.axial < far.axialMin || r.wider!.axial > far.axialMax || Math.abs(r.wider!.cc) > 40).toBe(true); expect(r.wider!.violations).toEqual([]);
+  });
   it('không có đường hợp lệ thì trả rỗng kèm số lần bị loại', () => {
     const r = suggestPaths(vol, a, DEMO_TARGET, 'R', { minBone: 500 });
     expect(r.paths).toEqual([]); expect(r.rejected.bone).toBe(r.tested);

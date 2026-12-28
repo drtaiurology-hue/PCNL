@@ -33,7 +33,7 @@ readdirSync(dir).filter((x) => x.endsWith('_supine.json')).sort().forEach((f, k)
       const base = sum / n; for (const [id, a] of cells) v.data[id] = Math.round(v.data[id] * (1 - a) + (o.hu + v.data[id] - base) * a);
     }
     const all = kidneyStones(v, m, {}, [side]).stones, used = new Set<unknown>();
-    for (const o of put) { const s = all.filter((x) => Math.hypot(...x.centroid.map((w, a) => w - o.c[a])) < o.d / 2 + 1.5).sort((x, y) => +y.included - +x.included || y.volume - x.volume)[0]; if (s) used.add(s); res.push({ tag, side, d: o.d, hu: o.hu, gut: o.gut, hit: !!s?.included, why: s ? (s.included ? '' : s.touchesEdge ? 'biên' : s.outside ? 'ngoài' : 'ruột') : 'không thấy', v: s?.volume, L: s?.maxDiameter, m: s?.meanHU, sd: 0 }); }
+    for (const o of put) { const s = all.filter((x) => Math.hypot(...x.centroid.map((w, a) => w - o.c[a])) < o.d / 2 + 1.5).sort((x, y) => +y.included - +x.included || y.volume - x.volume)[0]; if (s) used.add(s); res.push({ tag, side, d: o.d, hu: o.hu, gut: o.gut, hit: !!s?.included, why: s ? (s.included ? '' : s.touchesEdge ? 'biên' : s.outside ? 'ngoài' : s.nearGas ? 'sát ruột' : 'nhô ra ngoài thận') : 'không thấy', v: s?.volume, L: s?.maxDiameter, m: s?.meanHU, sd: 0 }); }
     res.push({ tag, side, plain: before.length, extra: all.filter((s) => s.included && !used.has(s)).length - before.length });
   });
   writeFileSync(out, JSON.stringify(res));

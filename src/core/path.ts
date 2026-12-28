@@ -40,7 +40,7 @@ export interface NeedlePath extends NeedleGeometry {
   /** Có thể lệch hướng tối đa bao nhiêu độ mà vẫn trong giới hạn an toàn; chỉ có khi đã quét góc. */ tolerance?: number;
 }
 export type Reason = Hazard | 'depth' | 'outside';
-export interface Suggestion { paths: NeedlePath[]; tested: number; rejected: Record<Reason, number>; map: AngleMap }
+export interface Suggestion { paths: NeedlePath[]; tested: number; rejected: Record<Reason, number>; map: AngleMap; /** Hướng nằm ngoài giới hạn góc nhưng rộng chỗ hơn hẳn mọi đường đề xuất. */ wider: NeedlePath | null }
 
 /** Dựng một đường kim tới `target` theo góc cho trước và đo khoảng cách an toàn. Null nếu không tìm được da trong trường chụp. */
 export function evaluatePath(vol: Volume, a: Anatomy, target: Vec3, axial: number, cc: number, side: Side, options: Partial<PathOptions> = {}): NeedlePath | null {
@@ -88,19 +88,22 @@ export function scanAngles(vol: Volume, a: Anatomy, target: Vec3, side: Side, op
   return { axial, cc, cells };
 }
 
+/** Hướng ngoài giới hạn phải có dung sai lớn hơn chừng này độ thì mới đáng nhắc. */
+const WIDER = 3;
 /** Chọn tối đa `max` đường khác nhau rõ rệt trong giới hạn góc, từ bản đồ góc. */
 export function suggestPaths(vol: Volume, a: Anatomy, target: Vec3, side: Side, options: Partial<PathOptions> = {}, max = 5): Suggestion {
   const o = { ...PATH_DEFAULTS, ...options }, map = scanAngles(vol, a, target, side, o), rejected: Suggestion['rejected'] = { bone: 0, lung: 0, gas: 0, liver: 0, spleen: 0, other: 0, depth: 0, outside: 0 }, ok: NeedlePath[] = [];
-  let tested = 0;
+  let tested = 0, wider: NeedlePath | null = null;
   map.cells.forEach((c, i) => {
     const x = map.axial[i % map.axial.length], y = map.cc[(i / map.axial.length) | 0];
-    if (x < o.axialMin - 1e-6 || x > o.axialMax + 1e-6 || Math.abs(y) > o.ccMax + 1e-6) return;
+    if (x < o.axialMin - 1e-6 || x > o.axialMax + 1e-6 || Math.abs(y) > o.ccMax + 1e-6) { if (c.ok && c.tolerance > (wider?.tolerance ?? 0)) wider = c.path; return; }
     tested++; if (c.ok) ok.push(c.path!); else if (!c.path) rejected.outside++; else for (const v of c.path.violations) rejected[v]++;
   });
   ok.sort((x, y) => x.cost - y.cost);
   const paths: NeedlePath[] = [];
   for (const p of ok) { if (paths.length >= max) break; if (paths.every((q) => between(needleDirection(p.axial, p.cc, side), needleDirection(q.axial, q.cc, side)) >= 12)) paths.push(p); }
-  return { paths, tested, rejected, map };
+  const best = paths.reduce((t, p) => Math.max(t, p.tolerance ?? 0), 0);
+  return { paths, tested, rejected, map, wider: wider && (wider as NeedlePath).tolerance! >= best + WIDER ? wider : null };
 }
 
 export interface Landmarks { midlineX?: number; rib12?: Vec3; crest?: Vec3 }
