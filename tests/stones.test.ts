@@ -36,6 +36,13 @@ describe('tách và đo sỏi', () => {
     expect(s.map((x) => [x.id, x.touchesEdge, x.included])).toEqual([['S1', false, true], ['X1', true, false]]);
     expect(summarize(s).count).toBe(1);
   });
+  it('nhiễu nặng, tương quan không gian như phim liều thấp: không sinh sỏi giả, vẫn đo đúng viên thật', () => {
+    const v = makePhantom({ bare: true, spacing: [0.6, 0.6, 1], stones: [ball([5, 5, 5], 3, 700)], noise: 0 }), [nx, ny] = v.dims, n = v.data.length;
+    let s = 1; const r = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x7fffffff - 0.5; };
+    const w = Float32Array.from({ length: n }, () => r() + r() + r());
+    for (let i = nx * ny; i < n - nx * ny - nx - 1; i++) v.data[i] += 115 * 0.5 * (w[i] + w[i + 1] + w[i + nx] + w[i + nx + 1]); // SD ~57 HU
+    const f = segmentStones(v, box); expect(f.length).toBe(1); expect(Math.abs(f[0].volume / 113.1 - 1)).toBeLessThan(0.15);
+  });
   it('không có sỏi thì trả rỗng, kể cả khi nhiễu cao', () => expect(scan([], [0.7, 0.7, 1], 35)).toEqual([]));
   it('sỏi san hô nhiều nhánh vẫn là một viên', () => {
     const s = scan([ball([0, 0, 0], 7, 1100), { c: [9, 0, 6], r: [8, 3, 3], hu: 1000 }, { c: [-3, 9, -3], r: [3, 8, 3], hu: 900 }]);

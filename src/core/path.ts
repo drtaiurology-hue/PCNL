@@ -1,0 +1,116 @@
+import { distanceAt, spineAt, traceToSkin, type Anatomy } from './anatomy';
+import { add, deg, dot, len, mul, rad, sub, unit, type Side, type Vec3, type Volume } from './types';
+
+/**
+ * Quy ước góc (bệnh nhân nằm sấp, bàn nằm ngang, phương thẳng đứng = trục sau–trước của cơ thể):
+ * - axial: góc của hình chiếu kim lên mặt phẳng ngang so với phương thẳng đứng; dương khi mũi kim hướng vào đường giữa.
+ * - cc: góc giữa kim và mặt phẳng ngang của cơ thể; dương khi mũi kim hướng lên đầu.
+ * Khi ngắm dọc kim (bull's-eye), axial là góc xoay và cc là góc nghiêng của C-arm.
+ */
+export interface NeedleGeometry { axial: number; cc: number; fromVertical: number; fromTable: number; depth: number }
+
+const medial = (side: Side) => (side === 'R' ? 1 : -1);
+
+export function needleGeometry(entry: Vec3, target: Vec3, side: Side): NeedleGeometry {
+  const d = sub(target, entry), depth = len(d), ant = -d[1], med = d[0] * medial(side);
+  const fromVertical = deg(Math.acos(Math.max(-1, Math.min(1, ant / depth))));
+  return { axial: deg(Math.atan2(med, ant)), cc: deg(Math.asin(d[2] / depth)), fromVertical, fromTable: 90 - fromVertical, depth };
+}
+
+/** Véc-tơ đơn vị theo chiều tiến của kim (da → đích). */
+export function needleDirection(axial: number, cc: number, side: Side): Vec3 {
+  const h = Math.cos(rad(cc));
+  return [h * Math.sin(rad(axial)) * medial(side), -h * Math.cos(rad(axial)), Math.sin(rad(cc))];
+}
+
+export interface PathOptions {
+  axialMin: number; axialMax: number; ccMax: number;
+  /** Khoảng cách tối thiểu từ trục kim tới xương, phổi, khí ruột (mm). */ minBone: number; minLung: number; minGas: number;
+  maxDepth: number;
+  /** Điểm trên trục đài (cổ đài hoặc bể thận), tùy chọn. */ axisPoint?: Vec3;
+}
+export const PATH_DEFAULTS: PathOptions = { axialMin: 15, axialMax: 70, ccMax: 40, minBone: 5, minLung: 15, minGas: 10, maxDepth: 200 };
+
+export interface NeedlePath extends NeedleGeometry {
+  entry: Vec3; target: Vec3; clearance: { bone: number; lung: number; gas: number };
+  /** Góc lệch so với trục đài (độ), nếu có trục. */ axisDeviation?: number;
+  violations: string[]; cost: number;
+}
+export interface Suggestion { paths: NeedlePath[]; tested: number; rejected: Record<'bone' | 'lung' | 'gas' | 'depth' | 'outside', number> }
+
+/** Dựng một đường kim tới `target` theo góc cho trước và đo khoảng cách an toàn. Null nếu không tìm được da trong trường chụp. */
+export function evaluatePath(vol: Volume, a: Anatomy, target: Vec3, axial: number, cc: number, side: Side, options: Partial<PathOptions> = {}): NeedlePath | null {
+  const o = { ...PATH_DEFAULTS, ...options }, dir = needleDirection(axial, cc, side), out = mul(dir, -1);
+  const hit = traceToSkin(vol, a, target, out);
+  if (!hit) return null;
+  const c = { bone: 1e6, lung: 1e6, gas: 1e6 };
+  for (let t = 0; t <= hit.depth; t += 1) {
+    const p = add(target, mul(out, t));
+    c.bone = Math.min(c.bone, distanceAt(a, a.dBone, p)); c.lung = Math.min(c.lung, distanceAt(a, a.dLung, p)); c.gas = Math.min(c.gas, distanceAt(a, a.dGas, p));
+  }
+  const violations: string[] = [];
+  if (c.bone < o.minBone) violations.push('bone'); if (c.lung < o.minLung) violations.push('lung');
+  if (c.gas < o.minGas) violations.push('gas'); if (hit.depth > o.maxDepth) violations.push('depth');
+  const axisDeviation = o.axisPoint && len(sub(o.axisPoint, target)) > 1 ? deg(Math.acos(Math.max(-1, Math.min(1, dot(dir, unit(sub(o.axisPoint, target))))))) : undefined;
+  // Điểm phạt: 1 điểm mỗi cm độ sâu; 1 điểm mỗi 10° lệch trục đài (hoặc lệch hướng 30° sau bên nếu chưa có trục); thêm khi sát giới hạn an toàn.
+  const tight = (v: number, m: number) => Math.max(0, 1 - (v - m) / 10);
+  const aim = axisDeviation ?? deg(Math.acos(Math.min(1, dot(dir, needleDirection(30, 0, side)))));
+  const cost = hit.depth / 10 + aim / 10 + tight(c.bone, o.minBone) + 2 * tight(c.lung, o.minLung) + 2 * tight(c.gas, o.minGas);
+  return { ...needleGeometry(hit.point, target, side), entry: hit.point, target, clearance: c, axisDeviation, violations, cost };
+}
+
+/** Quét các hướng sau bên, loại hướng vi phạm, trả về tối đa `max` đường khác nhau rõ rệt. */
+export function suggestPaths(vol: Volume, a: Anatomy, target: Vec3, side: Side, options: Partial<PathOptions> = {}, max = 5): Suggestion {
+  const o = { ...PATH_DEFAULTS, ...options }, ok: NeedlePath[] = [], rejected = { bone: 0, lung: 0, gas: 0, depth: 0, outside: 0 };
+  let tested = 0;
+  for (let ax = o.axialMin; ax <= o.axialMax + 1e-6; ax += 2.5) for (let cc = -o.ccMax; cc <= o.ccMax + 1e-6; cc += 2.5) {
+    tested++;
+    const p = evaluatePath(vol, a, target, ax, cc, side, o);
+    if (!p) rejected.outside++; else if (p.violations.length) for (const v of p.violations) rejected[v as 'bone']++; else ok.push(p);
+  }
+  ok.sort((x, y) => x.cost - y.cost);
+  const paths: NeedlePath[] = [];
+  for (const p of ok) {
+    if (paths.length >= max) break;
+    if (paths.every((q) => deg(Math.acos(Math.min(1, dot(needleDirection(p.axial, p.cc, side), needleDirection(q.axial, q.cc, side))))) >= 12)) paths.push(p);
+  }
+  return { paths, tested, rejected };
+}
+
+export interface Landmarks { midlineX?: number; rib12?: Vec3; crest?: Vec3 }
+export interface SkinPosition {
+  midlineX: number; /** Khoảng cách ngang (thước thẳng) và theo mặt da (thước dây) tới đường mỏm gai, mm. */ lateral: number; arc: number | null;
+  /** Dương = điểm vào nằm phía đầu so với mốc. */ rib12?: { cranial: number; lateral: number }; crest?: { cranial: number; lateral: number };
+}
+
+export function skinPosition(vol: Volume, a: Anatomy, entry: Vec3, side: Side, marks: Landmarks = {}): SkinPosition | null {
+  const midlineX = marks.midlineX ?? spineAt(a, entry[2]);
+  if (!Number.isFinite(midlineX)) return null;
+  const s = -medial(side), lateral = (entry[0] - midlineX) * s;
+  // Cung da: quét tia từ một điểm trong thân nằm trên đường giữa.
+  const g = a.grid, k = Math.max(0, Math.min(g.dims[2] - 1, Math.round((entry[2] - g.origin[2]) / g.spacing[2])));
+  let sy = 0, n = 0; for (let i = 0; i < g.dims[0] * g.dims[1]; i++) if (a.body[k * g.dims[0] * g.dims[1] + i]) { sy += (i / g.dims[0]) | 0; n++; }
+  let arc: number | null = null;
+  if (n && lateral > 0) {
+    const c: Vec3 = [midlineX, g.origin[1] + (sy / n) * g.spacing[1], entry[2]], end = Math.atan2(lateral, entry[1] - c[1]), steps = Math.max(1, Math.ceil(end / rad(2)));
+    let prev: Vec3 | null = null; arc = 0;
+    for (let i = 0; i <= steps && arc !== null; i++) {
+      const t = (end * i) / steps, h = i === steps ? { point: entry } : traceToSkin(vol, a, c, [s * Math.sin(t), Math.cos(t), 0]);
+      if (!h) arc = null; else { if (prev) arc += len(sub(h.point, prev)); prev = h.point; }
+    }
+  }
+  const rel = (m?: Vec3) => m && { cranial: entry[2] - m[2], lateral: (entry[0] - m[0]) * s };
+  return { midlineX, lateral, arc, rib12: rel(marks.rib12), crest: rel(marks.crest) };
+}
+
+/** Dịch chuyển thận khi chuyển từ nằm ngửa sang nằm sấp, mm. */
+export interface Shift { cranial: number; ventral: number; medial: number }
+/** Trung bình, chỉ gồm thành phần có ý nghĩa thống kê (Deshmukh 2022, doi:10.1089/end.2021.0217). */
+export const SHIFT_DEFAULTS: Record<Side, Shift> = { R: { cranial: 16.8, ventral: 0, medial: 0 }, L: { cranial: 0, ventral: 7.5, medial: 0 } };
+
+export interface ShiftResult { target: Vec3; geometry: NeedleGeometry; /** Mũi kim cách đài bao xa nếu giữ nguyên góc cũ, mm. */ miss: number }
+/** Cùng điểm vào da, đài dịch theo `s`: góc và độ sâu mới, và độ trượt đích nếu không chỉnh. */
+export function shiftScenario(entry: Vec3, target: Vec3, side: Side, s: Shift): ShiftResult {
+  const t = add(target, [s.medial * medial(side), -s.ventral, s.cranial]), dir = unit(sub(target, entry)), v = sub(t, entry);
+  return { target: t, geometry: needleGeometry(entry, t, side), miss: len(sub(v, mul(dir, dot(v, dir)))) };
+}

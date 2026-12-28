@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kế hoạch đường vào PCNL</title>
+<meta name="claude:search" content="Công cụ đọc phim CT DICOM hệ tiết niệu ngay trong trình duyệt: đếm sỏi thận, đo thể tích, dựng hình 3D và tính điểm vào da, góc, độ sâu kim cho tán sỏi thận qua da nằm sấp. Giao diện nền xanh phòng mổ, bốn khung ảnh (ngang, đứng dọc, đứng ngang, 3D) và bảng điều khiển năm bước. Còn gọi: PCNL planner, percutaneous nephrolithotomy access planning, kidney stone volumetry.">
+</head>
+<body>
+<header>
+  <h1>Kế hoạch đường vào PCNL</h1>
+  <p id="who"></p>
+  <p id="badge" hidden></p>
+</header>
+<main>
+  <aside id="panel">
+    <section id="s1">
+      <h2>Phim CT</h2>
+      <div id="drop">
+        <p>Kéo thả thư mục DICOM hoặc file .zip vào đây, hoặc:</p>
+        <div class="row">
+          <button class="main" id="pickDir">Chọn thư mục DICOM</button>
+          <button id="pickFile">Chọn file .zip hoặc .dcm</button>
+        </div>
+        <button class="link" id="demo">Mở ca mẫu mô phỏng để xem thử</button>
+        <input type="file" id="fDir" webkitdirectory multiple hidden><input type="file" id="fFile" multiple accept=".zip,.dcm,.ima,application/zip,application/dicom,*/*" hidden>
+      </div>
+      <p class="hint">Phim được xử lý ngay trên máy này, không gửi đi đâu.</p>
+      <div id="series"></div>
+      <label class="field" id="posRow" hidden>Tư thế khi chụp CT
+        <select id="pos"><option value="S">Nằm ngửa</option><option value="P">Nằm sấp</option></select></label>
+      <ul class="notes" id="volNotes"></ul>
+    </section>
+
+    <section id="s2" class="off">
+      <h2>Sỏi</h2>
+      <p>Bấm vào giữa thận có sỏi trên ảnh, rồi đặt vùng khoanh. Kéo các cạnh màu xanh để vừa hết thận.</p>
+      <div class="row"><button id="setBox">Đặt vùng khoanh tại con trỏ</button><button class="main" id="findStones" disabled>Tìm sỏi</button></div>
+      <details><summary>Ngưỡng dò sỏi</summary>
+        <div class="grid2">
+          <label class="field">Ngưỡng dò ban đầu (HU)<input type="number" id="seedHU" value="130" min="80" max="600" step="10"></label>
+          <label class="field">Đậm độ đỉnh tối thiểu (HU)<input type="number" id="minPeak" value="200" min="100" max="1000" step="10"></label>
+          <label class="field">Thể tích tối thiểu (mm³)<input type="number" id="minVol" value="5" min="1" max="500"></label>
+        </div>
+        <p class="hint">Biên mỗi viên được vẽ ở 50 % đậm độ của chính viên đó.</p>
+      </details>
+      <p id="stoneMsg" class="msg" role="status"></p>
+      <table id="stones" hidden><thead><tr><th></th><th>Viên</th><th>Thể tích<br>mm³</th><th>Đường kính<br>lớn nhất, mm</th><th>HU<br>trung bình</th></tr></thead><tbody></tbody><tfoot></tfoot></table>
+      <p class="hint" id="stoneHint" hidden>Bỏ dấu chọn các cấu trúc không phải sỏi (ống thông JJ, vôi hóa mạch, xương). Viên ký hiệu X chạm biên vùng khoanh, thường là xương, nên mặc định không tính.</p>
+    </section>
+
+    <section id="s3" class="off">
+      <h2>Đài đích và mốc</h2>
+      <p>Đưa con trỏ tới đúng vị trí trên cả ba mặt phẳng rồi bấm Đặt.</p>
+      <div id="marks"></div>
+    </section>
+
+    <section id="s4" class="off">
+      <h2>Đường đâm kim, nằm sấp</h2>
+      <button class="main" id="suggest" disabled>Đề xuất đường đâm</button>
+      <details><summary>Giới hạn tìm đường</summary>
+        <div class="grid2">
+          <label class="field">Góc ngang nhỏ nhất (°)<input type="number" id="axMin" value="15" min="0" max="90"></label>
+          <label class="field">Góc ngang lớn nhất (°)<input type="number" id="axMax" value="70" min="0" max="110"></label>
+          <label class="field">Góc đầu–chân tối đa (°)<input type="number" id="ccMax" value="40" min="0" max="60"></label>
+          <label class="field">Cách xương ít nhất (mm)<input type="number" id="mBone" value="5" min="0" max="30"></label>
+          <label class="field">Cách phổi ít nhất (mm)<input type="number" id="mLung" value="15" min="0" max="60"></label>
+          <label class="field">Cách khí ruột ít nhất (mm)<input type="number" id="mGas" value="10" min="0" max="60"></label>
+        </div>
+      </details>
+      <p id="pathMsg" class="msg" role="status"></p>
+      <div id="paths"></div>
+      <div id="plan" hidden>
+        <h3>Chỉnh tay</h3>
+        <label class="slide">Góc ngang <output id="oAx"></output><input type="range" id="rAx" min="-10" max="90" step="0.5"></label>
+        <label class="slide">Góc đầu–chân <output id="oCc"></output><input type="range" id="rCc" min="-50" max="50" step="0.5"></label>
+        <button id="entryHere">Lấy điểm vào da tại con trỏ</button>
+        <h3>Vị trí trên da</h3>
+        <dl id="skin"></dl>
+        <h3>Hướng kim</h3>
+        <dl id="needle"></dl>
+        <ul class="notes" id="alerts"></ul>
+        <div id="shiftBox">
+          <h3>Nếu thận dịch chuyển khi nằm sấp</h3>
+          <p class="hint">Giá trị mặc định là trung bình y văn (Deshmukh 2022). Nhập số khác để xem kế hoạch nhạy đến đâu.</p>
+          <div class="grid3">
+            <label class="field">Lên đầu (mm)<input type="number" id="shC" step="0.5"></label>
+            <label class="field">Ra trước (mm)<input type="number" id="shV" step="0.5"></label>
+            <label class="field">Vào trong (mm)<input type="number" id="shM" step="0.5"></label>
+          </div>
+          <table id="shift"><thead><tr><th></th><th>Theo phim</th><th>Sau dịch chuyển</th></tr></thead><tbody></tbody></table>
+          <p id="miss" class="msg"></p>
+        </div>
+        <h3>Tự kiểm tra trên lát dọc kim</h3>
+        <p class="hint">Phần mềm không tự nhận ra các cơ quan này. Bật "Xem dọc kim" và xoay quanh kim để kiểm tra, rồi đánh dấu.</p>
+        <div id="checks"></div>
+      </div>
+    </section>
+
+    <section id="s5" class="off">
+      <h2>Báo cáo</h2>
+      <label class="field">Ghi chú<textarea id="note" rows="3"></textarea></label>
+      <label class="check"><input type="checkbox" id="anon"> Ẩn họ tên và mã bệnh nhân</label>
+      <button class="main" id="pdf" disabled>Xuất PDF</button>
+      <p id="pdfMsg" class="msg" role="status"></p>
+    </section>
+
+    <section id="refs">
+      <details><summary>Phương pháp và tài liệu tham khảo</summary>
+        <p>Biên sỏi ở 50 % đậm độ từng viên [1]. Góc tính theo cơ thể, coi bàn mổ nằm ngang và trục sau–trước là phương thẳng đứng. Mức dịch chuyển thận từ ngửa sang sấp lấy từ [2]. Đường kim gần trục đài được ưu tiên vì chọc qua đáy đài ít tổn thương mạch hơn qua cổ đài [3]. Đại tràng sau bên hoặc sau thận gặp ở 24,5 % bệnh nhân nằm sấp [4].</p>
+        <ol>
+          <li>Demehri S, et al. Radiology 2011;258(3):915–922. <a href="https://doi.org/10.1148/radiol.10100333" target="_blank" rel="noopener">doi:10.1148/radiol.10100333</a></li>
+          <li>Deshmukh A, et al. J Endourol 2022;36(1):124–131. <a href="https://doi.org/10.1089/end.2021.0217" target="_blank" rel="noopener">doi:10.1089/end.2021.0217</a></li>
+          <li>Sampaio FJ, et al. J Urol 1992;148(6):1769–1773. <a href="https://doi.org/10.1016/s0022-5347(17)37024-6" target="_blank" rel="noopener">doi:10.1016/s0022-5347(17)37024-6</a></li>
+          <li>Hur KJ, et al. Urolithiasis 2021;49(6):585–590. <a href="https://doi.org/10.1007/s00240-021-01272-4" target="_blank" rel="noopener">doi:10.1007/s00240-021-01272-4</a></li>
+        </ol>
+        <p>Công cụ hỗ trợ lập kế hoạch, chưa được thẩm định lâm sàng. Vị trí chọc phải được xác nhận bằng C-arm hoặc siêu âm trong mổ.</p>
+      </details>
+    </section>
+  </aside>
+
+  <div id="stage">
+    <div id="strip" hidden></div>
+    <div id="tools" hidden>
+      <div class="seg" id="wl"><button data-wl="40,400" class="on">Mô mềm</button><button data-wl="450,1800">Sỏi, xương</button><button data-wl="-300,1500">Phổi, da</button></div>
+      <label class="check"><input type="checkbox" id="prone" checked> Lát ngang theo tư thế sấp</label>
+      <label class="check" id="alongRow" hidden><input type="checkbox" id="along"> Xem dọc kim</label>
+      <label class="slide" id="phiRow" hidden>Xoay quanh kim <input type="range" id="phi" min="0" max="180" step="1" value="0"></label>
+      <button id="fit">Về khung ban đầu</button>
+    </div>
+    <div id="views" hidden>
+      <figure data-v="0"><canvas tabindex="0"></canvas><figcaption><span></span><input type="range" aria-label="Chọn lát"><button class="big" aria-label="Phóng to khung">⤢</button></figcaption></figure>
+      <figure data-v="3"><canvas></canvas><figcaption><span>3D</span><div class="seg" id="cams"><button data-c="back">Từ lưng</button><button data-c="side">Bên thận</button><button data-c="head">Từ đầu</button><button data-c="needle">Dọc kim</button></div><label class="slide skin">Da <input type="range" id="skinO" min="0" max="0.9" step="0.02" value="0.22"></label><button class="big" aria-label="Phóng to khung">⤢</button></figcaption></figure>
+      <figure data-v="1"><canvas tabindex="0"></canvas><figcaption><span></span><input type="range" aria-label="Chọn lát"><button class="big" aria-label="Phóng to khung">⤢</button></figcaption></figure>
+      <figure data-v="2"><canvas tabindex="0"></canvas><figcaption><span></span><input type="range" aria-label="Chọn lát"><button class="big" aria-label="Phóng to khung">⤢</button></figcaption></figure>
+    </div>
+    <div id="empty">
+      <h2>Từ phim CT đến điểm vào da</h2>
+      <ol><li>Nạp thư mục DICOM của phim CT không cản quang, lát cắt 1 mm trở xuống.</li><li>Khoanh thận để đếm và đo từng viên sỏi.</li><li>Đánh dấu đài đích. Phần mềm đề xuất điểm vào da, góc và độ sâu kim ở tư thế nằm sấp.</li></ol>
+      <p>Phim chụp nằm ngửa cho kết quả ước tính, vì thận dịch chuyển khi bệnh nhân nằm sấp.</p>
+    </div>
+    <div id="busy" hidden><p></p><progress max="1"></progress></div>
+  </div>
+</main>
+<script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

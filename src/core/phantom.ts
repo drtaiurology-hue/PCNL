@@ -68,7 +68,7 @@ export function makePhantom(o: PhantomOptions = {}): Volume {
     ell([-75, -20, 85], [65, 52, 62], 58); ell([95, 5, 85], [32, 40, 45], 50); // gan, lách
     for (const s of [-1, 1]) {
       ell([s * 78, 10, 165], [48, 56, 78], -850); // phổi
-      capsule([s * 118, -22, -140], [s * 112, -18, 40], 17, 30); capsule([s * 118, -28, -140], [s * 112, -24, 40], 10, -900); // đại tràng có hơi
+      capsule([s * 118, -22, -140], [s * 112, -18, 40], 17, 30); capsule([s * 118, -28, -140], [s * 112, -24, 40], 10, -990); // đại tràng có hơi
       capsule([s * 32, 45, -140], [s * 26, 38, 60], 17, 52); // cơ thắt lưng
       // Xương sườn 10–12, chạy ra ngoài và xuống dưới
       for (const [z0, end] of [[112, 2.1], [84, 1.75], [52, 1.02]] as const) {

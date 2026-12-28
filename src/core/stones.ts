@@ -9,17 +9,41 @@ export interface Stone {
   touchesEdge: boolean; included: boolean;
 }
 export interface StoneOptions {
-  /** Ngưỡng dò ban đầu (HU). */ seedHU: number; /** Đậm độ đỉnh tối thiểu (HU). */ minPeak: number;
+  /** Ngưỡng dò ban đầu (HU). */ seedHU: number; /** Đậm độ vùng lõi tối thiểu (HU). */ minPeak: number;
   /** Bỏ đốm nhỏ hơn mức này (mm³). */ minVolume: number; /** Tỉ lệ đậm độ dùng làm biên từng viên. */ fraction: number;
 }
 export const STONE_DEFAULTS: StoneOptions = { seedHU: 130, minPeak: 200, minVolume: 5, fraction: 0.5 };
 /** Bề dày tối đa của viền mờ quanh viên sỏi do hàm trải điểm (mm). */
 const HALO = 1.5;
+/** Độ lệch chuẩn bộ lọc Gauss dùng để dò sỏi (mm). Chỉ để dò; thể tích luôn đo trên ảnh gốc. */
+const DETECT_SIGMA = 1;
+
+function smooth(src: Int16Array, dims: Vec3, spacing: Vec3): Float32Array {
+  const f = Float32Array.from(src), n = Math.max(...dims), t = new Float32Array(n);
+  let st = 1;
+  for (let ax = 0; ax < 3; ax++) {
+    const N = dims[ax], sg = DETECT_SIGMA / spacing[ax], R = Math.min(N - 1, Math.ceil(2.5 * sg)), k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sg * sg))), sum = k.reduce((a, b) => a + b, 0);
+    for (let q = 0; q < f.length; q++) {
+      if (((q / st) | 0) % N) continue; // chỉ xét đầu mỗi hàng theo trục ax
+      for (let i = 0; i < N; i++) t[i] = f[q + i * st];
+      for (let i = 0; i < N; i++) { let a = 0; for (let j = -R; j <= R; j++) a += k[j + R] * t[Math.max(0, Math.min(N - 1, i + j))]; f[q + i * st] = a / sum; }
+    }
+    st *= N;
+  }
+  return f;
+}
+/** Nhiễu của ảnh đã lọc: trung vị chênh lệch giữa các điểm cách nhau ~5 mm, ít bị ảnh hưởng bởi ranh giới mô. */
+function noiseOf(f: Float32Array, dims: Vec3, spacing: Vec3): number {
+  const d = Math.round(5 / spacing[0]), out: number[] = [];
+  for (let i = 0; i < f.length; i += 7) if (i % dims[0] < dims[0] - d && Math.abs(f[i] - 40) < 150) out.push(Math.abs(f[i + d] - f[i]));
+  return out.length ? (1.4826 * out.sort((a, b) => a - b)[out.length >> 1]) / Math.SQRT2 : 0;
+}
 
 /**
  * Tách sỏi trong hộp `box`.
  * Mỗi viên có ngưỡng riêng bằng 50 % đậm độ của chính nó (Demehri 2011, doi:10.1148/radiol.10100333).
- * Đậm độ của viên lấy bằng trung bình các điểm ảnh đạt ≥ 80 % giá trị đỉnh.
+ * Dò trên ảnh đã lọc nhiễu, đo trên ảnh gốc. Đậm độ của viên là trung bình ảnh gốc ở vùng lõi
+ * (nơi ảnh đã lọc đạt ≥ 80 % giá trị đỉnh), nên không bị nhiễu đẩy lên.
  */
 export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptions> = {}): Stone[] {
   const o = { ...STONE_DEFAULTS, ...options }, [nx, ny] = vol.dims, d = vol.data;
@@ -29,6 +53,7 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
   if (m.some((v) => v < 2)) return [];
   const n = m[0] * m[1] * m[2], hu = new Int16Array(n), sy = m[0], sz = m[0] * m[1];
   for (let z = 0, i = 0; z < m[2]; z++) for (let y = 0; y < m[1]; y++) { const p = lo[0] + nx * (lo[1] + y + ny * (lo[2] + z)); hu.set(d.subarray(p, p + m[0]), i); i += m[0]; }
+  const sm = smooth(hu, m, vol.spacing), seed = Math.max(o.seedHU, 40 + 6 * noiseOf(sm, m, vol.spacing));
   const near: [number, number, number][] = [], halo: [number, number, number][] = [];
   const R = vol.spacing.map((s) => Math.ceil(HALO / s));
   for (let c = -R[2]; c <= R[2]; c++) for (let b = -R[1]; b <= R[1]; b++) for (let a = -R[0]; a <= R[0]; a++) {
@@ -49,24 +74,27 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
     return out;
   };
   const reference = (r: number[]) => {
-    let mx = -Infinity; for (const i of r) if (hu[i] > mx) mx = hu[i];
-    let a = 0, k = 0; for (const i of r) if (hu[i] >= 0.8 * mx) { a += hu[i]; k++; }
+    let mx = -Infinity; for (const i of r) if (sm[i] > mx) mx = sm[i];
+    let a = 0, k = 0; for (const i of r) if (sm[i] >= 0.8 * mx) { a += hu[i]; k++; }
     return a / k;
   };
   const parts: { vox: number[]; ref: number; thr: number; edge: boolean }[] = [];
   for (let s = 0; s < n; s++) {
-    if (comp[s] || hu[s] < o.seedHU) continue;
+    if (comp[s] || sm[s] < seed) continue;
     const id = ++nc, list = [s]; comp[s] = id;
     let edge = false;
     for (let h = 0; h < list.length; h++) {
       const i = list[h], x = i % sy, y = ((i / sy) | 0) % m[1], z = (i / sz) | 0;
       if (!x || !y || !z || x === m[0] - 1 || y === m[1] - 1 || z === m[2] - 1) edge = true;
-      each(i, near, (j) => { if (!comp[j] && hu[j] >= o.seedHU) { comp[j] = id; list.push(j); } });
+      each(i, near, (j) => { if (!comp[j] && sm[j] >= seed) { comp[j] = id; list.push(j); } });
     }
-    const peaks = list.filter((i) => hu[i] >= o.minPeak).sort((a, b) => hu[b] - hu[a]);
+    for (const i of [...list]) each(i, halo, (j) => { if (!comp[j] && sm[j] < seed) { comp[j] = id; list.push(j); } }); // chừa chỗ cho biên viên sỏi
+    // Điểm khởi đầu: cực đại của ảnh đã lọc, hoặc điểm đậm hẳn còn sót (viên nhạt dính viên đậm không có cực đại riêng).
+    const peaks = list.filter((i) => sm[i] >= Math.max(seed, o.minPeak) || (sm[i] >= seed && !each(i, near, (j) => sm[j] > sm[i]))).sort((a, b) => sm[b] - sm[a]);
     for (const p of peaks) {
       if (own[p] || each(p, halo, (j) => own[j] > 0)) continue; // đã gán, hoặc chỉ là viền mờ của viên bên cạnh
-      const ref = reference(grow(p, id, hu[p] * o.fraction)), thr = Math.max(ref * o.fraction, o.seedHU);
+      const ref = reference(grow(p, id, sm[p] * o.fraction)), thr = Math.max(ref * o.fraction, 100);
+      if (ref < o.minPeak || (hu[p] < thr && sm[p] < thr)) continue;
       let r = grow(p, id, thr);
       // Vùng mới dính vào viên đã có thì không tách được trên CT: gộp, nhưng bỏ phần viền mờ của viên cũ.
       const touch = new Set<number>(); for (const i of r) each(i, near, (j) => { if (own[j]) touch.add(own[j]); });
@@ -79,7 +107,7 @@ export function segmentStones(vol: Volume, box: Box, options: Partial<StoneOptio
       }
       no++; for (const i of r) own[i] = no;
       parts.push({ vox: r, ref, thr, edge });
-      if (edge && list.length * vox > 20000) break; // khối xương lớn: không cần tách nhỏ
+      if (edge) break; // chạm biên: báo một cấu trúc, không tách nhỏ
     }
   }
   const stones: Stone[] = [];

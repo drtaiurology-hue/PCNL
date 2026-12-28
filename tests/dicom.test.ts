@@ -31,6 +31,11 @@ describe('đọc DICOM', () => {
     const v = await buildVolume((await load([{ offset: 1024 }]))[0]);
     expect(v.data).toEqual(vol.data);
   });
+  it('đọc đúng khi dữ liệu nằm giữa vùng nhớ lớn (Buffer của Node)', async () => {
+    const wrap = (b: Uint8Array) => { const big = Buffer.alloc(b.length + 208); big.set(b, 208); return big.subarray(208); };
+    const h = (await Promise.all(writeDicom(vol).map((b, i) => parseHeader(bytesSource(String(i), wrap(b)))))) as Slice[];
+    expect((await buildVolume(groupSeries(h)[0])).data).toEqual(vol.data);
+  });
   it('báo thiếu lát cắt và không dựng khối', async () => {
     const [s] = await load([{}], (i) => i !== 10);
     expect(s.problems[0]).toMatch(/Thiếu lát cắt/);
