@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -14,4 +15,4 @@ const embedModel = (): Plugin => ({
 const noExtraWasm = (): Plugin => ({ name: 'no-extra-wasm', enforce: 'pre', transform: (code, id) => (/onnxruntime-web/.test(id) ? code.replace(/new URL\("[^"]*\.wasm",\s*import\.meta\.url\)(\.href)?/g, '"embedded.wasm"') : undefined) });
 /** Bản tiện ích Chrome/Edge (EXT=1): trình duyệt cấm mã nhúng trong trang và luồng nền dạng blob, nên mọi thứ phải là file riêng. */
 const fileWorker = (): Plugin => ({ name: 'file-worker', enforce: 'pre', transform: (code, id) => (/src\/ui\/ai\.ts$/.test(id) ? code.replace('?worker&inline', '?worker') : undefined) });
-export default defineConfig({ base: './', publicDir: EXT ? 'extension' : false, plugins: [noExtraWasm(), EXT ? fileWorker() : viteSingleFile(), embedModel()], worker: { format: 'es', plugins: () => [noExtraWasm()] }, build: { outDir: EXT ? 'dist-ext' : SPLIT ? 'dist-web' : 'dist', target: EXT ? 'chrome125' : 'chrome100', modulePreload: !EXT, assetsInlineLimit: 1e8, chunkSizeWarningLimit: 90000 } });
+export default defineConfig({ root: 'src', base: './', publicDir: EXT ? resolve('extension') : false, plugins: [noExtraWasm(), EXT ? fileWorker() : viteSingleFile(), embedModel()], worker: { format: 'es', plugins: () => [noExtraWasm()] }, build: { outDir: resolve(EXT ? 'dist-ext' : SPLIT ? 'dist-web' : 'dist'), emptyOutDir: true, target: EXT ? 'chrome125' : 'chrome100', modulePreload: !EXT, assetsInlineLimit: 1e8, chunkSizeWarningLimit: 90000 } });

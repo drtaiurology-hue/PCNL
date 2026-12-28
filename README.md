@@ -4,7 +4,15 @@ Trang web đọc CT sỏi thận, đếm sỏi, đo thể tích, dựng 3D, tín
 
 **Công cụ hỗ trợ lập kế hoạch, chưa được thẩm định lâm sàng.** Kết quả kiểm định và giới hạn: [docs/VALIDATION.md](docs/VALIDATION.md).
 
-## Chạy
+## Dùng ngay
+
+Mở https://drtaiurology-hue.github.io/PCNL/, kéo thả thư mục DICOM hoặc file .zip vào. Không cần cài đặt.
+
+## Tiện ích lấy phim từ PACS (tùy chọn)
+
+Tải `pcnl-tien-ich-pacs.zip` ở mục [Releases](https://github.com/drtaiurology-hue/PCNL/releases/latest), giải nén rồi làm theo `HUONG-DAN-CAI.txt`. Dùng cho Chrome, Edge, Cốc Cốc trên máy tính.
+
+## Chạy từ mã nguồn
 
 ```
 npm install
@@ -12,7 +20,7 @@ npm run dev         # chạy khi phát triển
 npm test
 npm run build       # dist/index.html: một file, mở được không cần mạng
 npm run build:ext   # dist-ext/: tiện ích Chrome, Edge, Cốc Cốc; bản duy nhất lấy phim được từ link PACS
-npm run build:web   # dist-web/: trang nhỏ và mô hình để riêng, dùng khi đặt trên máy chủ
+npm run web         # dựng lại trang GitHub Pages: index.html, ai-model.bin, ai-wasm.bin ở thư mục gốc
 ```
 
 ## Chức năng
@@ -51,6 +59,8 @@ Tiện ích xin quyền `debugger` để đọc phản hồi mạng, và chỉ g
 | Phông Be Vietnam Pro | OFL 1.1 |
 
 Ý tưởng bản đồ hướng chọc lấy từ [PercutaneousApproachAnalysis](https://github.com/SNRLab/PercutaneousApproachAnalysis) của 3D Slicer; không dùng lại mã.
+
+Toàn văn giấy phép đi kèm gói tiện ích: `extension/GIAY-PHEP.txt`, tạo lại bằng `node scripts/licenses.mjs`.
 
 ## Tài liệu
 

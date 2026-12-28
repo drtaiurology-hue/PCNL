@@ -9,7 +9,7 @@ const bar = (p: number | null) => { const b = $<HTMLProgressElement>('pacsBar');
 const direct: Fetcher = async (url, headers) => { const r = await fetch(url, { headers }); return { status: r.status, type: r.headers.get('content-type') ?? '', body: new Uint8Array(await r.arrayBuffer()) }; };
 
 let win: PacsWindow | null = null, run = 0, enough = false;
-const NEED_EXTENSION = 'Trình duyệt không cho trang này đọc dữ liệu từ PACS. Hãy mở phần mềm bằng bản tiện ích Chrome hoặc Edge rồi dán lại link. Hoặc tải phim từ PACS về máy (nút Tải xuống, Download, Export DICOM) rồi kéo vào đây.';
+const NEED_EXTENSION = 'PACS này không cho trang web đọc phim. Hãy dùng một trong hai cách ở trên.';
 
 /** Cho chọn chuỗi ảnh khi ca chụp có nhiều chuỗi. Chỉ hiện CT; không ghi loại máy thì vẫn hiện. */
 async function choose(all: SeriesInfo[], mine: () => boolean): Promise<SeriesInfo | null> {
@@ -80,6 +80,7 @@ async function load(text: string): Promise<File[] | null> {
 }
 
 export function initPacs(take: (files: File[]) => Promise<void>) {
+  if (canCapture()) { $<HTMLDetailsElement>('pacsMore').open = true; $('pacsHint').hidden = true; }
   const input = $<HTMLInputElement>('pacsUrl'), idle = () => { bar(null); $('pacsSeries').replaceChildren(); $('pacsOpen').hidden = $('pacsStop').hidden = true; };
   $('pacs').onsubmit = async (e) => {
     e.preventDefault(); idle(); const at = run + 1;
